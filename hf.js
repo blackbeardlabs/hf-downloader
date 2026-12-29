@@ -9,6 +9,19 @@ const repoPrefixes = {
   space: { api: 'spaces', download: 'spaces' }
 };
 
+const REPO_ID_PATTERN = /^[^/\\\s?#]+\/[^/\\\s?#]+$/;
+
+function isValidRepoId(repoId) {
+  if (typeof repoId !== 'string' || !REPO_ID_PATTERN.test(repoId)) return false;
+  return repoId.split('/').every((part) => part && part !== '.' && part !== '..');
+}
+
+function assertValidRepoId(repoId) {
+  if (!isValidRepoId(repoId)) {
+    throw new Error('repoId must look like owner/repo-name');
+  }
+}
+
 function globToRegExp(pattern) {
   let out = '^';
   for (let i = 0; i < pattern.length; i += 1) {
@@ -91,9 +104,7 @@ function huggingFaceApiError(status, text, repoId, repoType) {
 }
 
 async function fetchRepoFiles({ repoId, repoType = 'model', revision = 'main', include = [], exclude = [], token }) {
-  if (!repoId || typeof repoId !== 'string' || !repoId.includes('/')) {
-    throw new Error('repoId must look like owner/repo-name');
-  }
+  assertValidRepoId(repoId);
   if (!repoPrefixes[repoType]) {
     throw new Error('repoType must be model, dataset, or space');
   }
@@ -131,5 +142,7 @@ module.exports = {
   shouldInclude,
   downloadUrl,
   repoUrl,
-  huggingFaceApiError
+  huggingFaceApiError,
+  isValidRepoId,
+  assertValidRepoId
 };

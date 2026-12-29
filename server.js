@@ -18,7 +18,7 @@ const {
   getModel
 } = require('./db');
 const { DownloadQueue } = require('./queue');
-const { fetchRepoFiles } = require('./hf');
+const { fetchRepoFiles, assertValidRepoId } = require('./hf');
 const { safeRelativePath, assertSafeTargetDir, splitOutput, filenameFromUrl } = require('./paths');
 const { checkAria2, installAria2 } = require('./system');
 const {
@@ -120,12 +120,10 @@ function publicJob(job, speedBps = 0) {
 }
 
 function hfTargetDirFromRoot(repoId) {
+  assertValidRepoId(repoId);
   const root = assertSafeTargetDir(getPrimaryModelRoot());
   const repoPath = safeRelativePath(repoId);
   const repoParts = repoPath.split('/');
-  if (repoParts.length !== 2 || repoParts.some((part) => !part || part === '.' || part === '..')) {
-    throw new Error('repoId must look like owner/repo-name');
-  }
   const targetDir = path.resolve(root, ...repoParts);
   const rootWithSep = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
   if (targetDir !== root && !targetDir.startsWith(rootWithSep)) {
@@ -393,6 +391,10 @@ function createApp(queue, options = {}) {
   }
 
   const targetDir = assertSafeTargetDir(body.targetDir);
+  const outputs = urls.map((url, index) => {
+    const relativePath = filenameFromUrl(url, index);
+    return { url, output: splitOutput(targetDir, relativePath) };
+  });
   fs.mkdirSync(targetDir, { recursive: true });
 
   const job = createJob({
@@ -401,9 +403,7 @@ function createApp(queue, options = {}) {
     targetDir
   });
 
-  urls.forEach((url, index) => {
-    const relativePath = filenameFromUrl(url, index);
-    const output = splitOutput(targetDir, relativePath);
+  outputs.forEach(({ url, output }) => {
     addFile({
       jobId: job.id,
       url,
@@ -437,6 +437,7 @@ function createApp(queue, options = {}) {
 
   app.post('/api/hf/import', asyncHandler(async (req, res) => {
   const body = req.body || {};
+  assertValidRepoId(body.repoId);
   const repoType = body.repoType || 'model';
   const revision = body.revision || 'main';
   const targetDir = hfTargetDirFromBody(body);

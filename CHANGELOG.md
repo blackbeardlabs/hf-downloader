@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.15 - 2026-12-29
+
+### Fixed
+
+- Restricted general download URLs to `http:` and `https:` protocols and validated Hugging Face repo IDs with a strict `owner/repo-name` pattern before creating jobs, target directories, or API requests.
+
 ## 1.4.14 - 2026-12-29
 
 ### Fixed

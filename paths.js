@@ -42,9 +42,17 @@ function splitOutput(targetDir, relativePath) {
 }
 
 function filenameFromUrl(url, index) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`invalid URL: ${url}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Unsupported URL protocol: ${parsed.protocol}. Use http:// or https://.`);
+  }
   let name = '';
   try {
-    const parsed = new URL(url);
     name = decodeURIComponent(path.posix.basename(parsed.pathname || ''));
   } catch {
     throw new Error(`invalid URL: ${url}`);

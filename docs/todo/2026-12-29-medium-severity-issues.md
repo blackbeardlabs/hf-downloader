@@ -14,7 +14,7 @@
     - In Electron mode, encrypt the stored token with `safeStorage.encryptString` / `decryptString` (macOS Keychain, Windows DPAPI, Linux libsecret), preserving the existing stored token via migration where possible.
     - In standalone Node mode, fall back gracefully and ensure `app.db` is created with `0600` permissions so the token is not readable by other local users.
 
-- [ ] **[Medium] Enforce URL protocol validation and strict Hugging Face repo IDs** *(Review 1.6)*
+- [x] **[Medium] Enforce URL protocol validation and strict Hugging Face repo IDs** *(Review 1.6)*
   - **Files:** `paths.js`, `hf.js`
   - **Tasks:**
     - Restrict manual download URLs in `filenameFromUrl()` to `http:` and `https:` protocols and reject `ftp:`, `file:`, and other schemes.
