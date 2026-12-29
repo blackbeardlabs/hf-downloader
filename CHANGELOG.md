@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.5 - 2026-12-29
+
+### Fixed
+
+- Restricted the Hugging Face authorization header to HTTPS URLs on `huggingface.co` and its subdomains, so General File Downloader jobs targeting third-party hosts no longer receive the stored HF token.
+
 ## 1.4.4 - 2026-12-29
 
 ### Fixed

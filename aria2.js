@@ -126,6 +126,20 @@ function buildAria2Args(file, options = {}) {
   return args;
 }
 
+function isHuggingFaceHttpsUrl(value) {
+  let parsed;
+  try {
+    parsed = new URL(String(value || ''));
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (parsed.port) return false;
+  const hostname = parsed.hostname.toLowerCase();
+  return hostname === 'huggingface.co' || hostname.endsWith('.huggingface.co');
+}
+
 function buildAria2Input(file, token = '') {
   const url = String(file?.url || '');
   if (!url || /[\r\n]/.test(url)) {
@@ -141,7 +155,7 @@ function buildAria2Input(file, token = '') {
   }
 
   const lines = [url, `  out=${outputName}`];
-  if (cleanToken) {
+  if (cleanToken && isHuggingFaceHttpsUrl(url)) {
     lines.push(`  header=Authorization: Bearer ${cleanToken}`);
   }
   return `${lines.join('\n')}\n`;
@@ -149,7 +163,10 @@ function buildAria2Input(file, token = '') {
 
 function runAria2(file, options = {}) {
   fs.mkdirSync(file.output_dir, { recursive: true });
-  const token = typeof options.getToken === 'function' ? options.getToken() : options.token;
+  const tokenAllowed = isHuggingFaceHttpsUrl(file?.url);
+  const token = tokenAllowed
+    ? (typeof options.getToken === 'function' ? options.getToken() : options.token)
+    : '';
 
   let args;
   let input;
@@ -215,6 +232,7 @@ module.exports = {
   runAria2,
   buildAria2Args,
   buildAria2Input,
+  isHuggingFaceHttpsUrl,
   speedLimitToBytes,
   maskToken,
   parseAria2Progress,

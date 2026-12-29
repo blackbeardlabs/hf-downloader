@@ -4,13 +4,61 @@ const path = require('path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildAria2Args, buildAria2Input, runAria2 } = require('../aria2');
+const { buildAria2Args, buildAria2Input, isHuggingFaceHttpsUrl, runAria2 } = require('../aria2');
 
 const file = {
   url: 'https://example.com/model.gguf',
   output_dir: '/tmp/downloads',
   output_name: 'model.gguf'
 };
+
+function writeFakeAria2Script(tmpDir) {
+  const fakeBinary = path.join(tmpDir, 'aria2c');
+  fs.writeFileSync(fakeBinary, `#!/usr/bin/env node
+const fs = require('fs');
+let input = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => { input += chunk; });
+process.stdin.on('end', () => {
+  fs.writeFileSync(process.env.FAKE_ARIA2_CAPTURE, JSON.stringify({ args: process.argv.slice(2), input }));
+  process.exit(0);
+});
+`, { mode: 0o755 });
+  return fakeBinary;
+}
+
+async function runWithFakeAria2(downloadFile, options) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-aria2-'));
+  const captureFile = path.join(tmpDir, 'capture.json');
+  const fakeBinary = writeFakeAria2Script(tmpDir);
+  const previousCapture = process.env.FAKE_ARIA2_CAPTURE;
+  process.env.FAKE_ARIA2_CAPTURE = captureFile;
+  try {
+    const { promise } = runAria2({
+      output_dir: path.join(tmpDir, 'downloads'),
+      ...downloadFile
+    }, {
+      aria2Binary: fakeBinary,
+      maxDownloadSpeed: '0',
+      lowestSpeedLimit: '50K',
+      timeout: 5,
+      retryWait: 1,
+      ...options
+    });
+    const result = await promise;
+    return {
+      result,
+      captured: JSON.parse(fs.readFileSync(captureFile, 'utf8'))
+    };
+  } finally {
+    if (previousCapture === undefined) {
+      delete process.env.FAKE_ARIA2_CAPTURE;
+    } else {
+      process.env.FAKE_ARIA2_CAPTURE = previousCapture;
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
 
 test('aria2 arguments omit the speed cap when downloads are unlimited', () => {
   const args = buildAria2Args(file, { maxDownloadSpeed: '0', lowestSpeedLimit: '50K' });
@@ -51,12 +99,48 @@ test('aria2 arguments read input from stdin and contain no URL or auth header', 
   assert.equal(args.some((arg) => arg.includes(file.url)), false);
 });
 
-test('aria2 stdin input carries the URL, output name, and auth header', () => {
-  const input = buildAria2Input(file, 'hf_stdin_test_token');
+test('aria2 stdin input carries the URL, output name, and auth header for Hugging Face URLs', () => {
+  const hfFile = {
+    ...file,
+    url: 'https://huggingface.co/org/repo/resolve/main/model.gguf'
+  };
+  const input = buildAria2Input(hfFile, 'hf_stdin_test_token');
   assert.equal(
     input,
-    `${file.url}\n  out=${file.output_name}\n  header=Authorization: Bearer hf_stdin_test_token\n`
+    `${hfFile.url}\n  out=${hfFile.output_name}\n  header=Authorization: Bearer hf_stdin_test_token\n`
   );
+});
+
+test('aria2 stdin input restricts the auth header to Hugging Face HTTPS hosts', () => {
+  const token = 'hf_scope_test_token';
+  const allowed = [
+    'https://huggingface.co/org/repo/resolve/main/model.gguf',
+    'https://cdn-lfs.huggingface.co/org/repo/blob',
+    'https://HUGGINGFACE.CO/org/repo/resolve/main/model.gguf'
+  ];
+  for (const url of allowed) {
+    assert.equal(isHuggingFaceHttpsUrl(url), true, url);
+    const input = buildAria2Input({ ...file, url }, token);
+    assert.equal(input.includes(`header=Authorization: Bearer ${token}`), true, url);
+  }
+
+  const rejected = [
+    'http://huggingface.co/org/repo/resolve/main/model.gguf',
+    'https://example.com/model.gguf',
+    'https://huggingface.co.evil.example/model.gguf',
+    'https://evil-huggingface.co/model.gguf',
+    'https://huggingface.co@evil.example/model.gguf',
+    'https://evil.example/?redirect=https://huggingface.co/model.gguf',
+    'https://user:pass@huggingface.co/model.gguf',
+    'https://huggingface.co:8443/model.gguf',
+    'ftp://huggingface.co/model.gguf'
+  ];
+  for (const url of rejected) {
+    assert.equal(isHuggingFaceHttpsUrl(url), false, url);
+    const input = buildAria2Input({ ...file, url }, token);
+    assert.equal(input.includes('Authorization'), false, url);
+    assert.equal(input.includes(token), false, url);
+  }
 });
 
 test('aria2 stdin input omits the auth header when no token is configured', () => {
@@ -80,50 +164,37 @@ test('aria2 stdin input rejects newlines in fields', () => {
 });
 
 test('runAria2 keeps the HF token out of spawned CLI arguments', { skip: process.platform === 'win32' }, async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-aria2-'));
-  const captureFile = path.join(tmpDir, 'capture.json');
-  const fakeBinary = path.join(tmpDir, 'aria2c');
-  fs.writeFileSync(fakeBinary, `#!/usr/bin/env node
-const fs = require('fs');
-let input = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (chunk) => { input += chunk; });
-process.stdin.on('end', () => {
-  fs.writeFileSync(process.env.FAKE_ARIA2_CAPTURE, JSON.stringify({ args: process.argv.slice(2), input }));
-  process.exit(0);
+  const token = 'hf_secret_spawn_test_token';
+  const { result, captured } = await runWithFakeAria2({
+    url: 'https://huggingface.co/org/repo/resolve/main/model.gguf',
+    output_name: 'model.gguf'
+  }, {
+    getToken: () => token
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(captured.args.some((arg) => arg.includes(token)), false);
+  assert.equal(captured.args.some((arg) => /authorization/i.test(arg)), false);
+  assert.equal(captured.input.includes(`header=Authorization: Bearer ${token}`), true);
+  assert.equal(captured.input.split('\n')[0], 'https://huggingface.co/org/repo/resolve/main/model.gguf');
 });
-`, { mode: 0o755 });
 
-  const previousCapture = process.env.FAKE_ARIA2_CAPTURE;
-  process.env.FAKE_ARIA2_CAPTURE = captureFile;
-  try {
-    const token = 'hf_secret_spawn_test_token';
-    const { promise } = runAria2({
-      url: 'https://huggingface.co/org/repo/resolve/main/model.gguf',
-      output_dir: path.join(tmpDir, 'downloads'),
-      output_name: 'model.gguf'
-    }, {
-      aria2Binary: fakeBinary,
-      getToken: () => token,
-      maxDownloadSpeed: '0',
-      lowestSpeedLimit: '50K',
-      timeout: 5,
-      retryWait: 1
-    });
-
-    const result = await promise;
-    assert.equal(result.ok, true);
-    const captured = JSON.parse(fs.readFileSync(captureFile, 'utf8'));
-    assert.equal(captured.args.some((arg) => arg.includes(token)), false);
-    assert.equal(captured.args.some((arg) => /authorization/i.test(arg)), false);
-    assert.equal(captured.input.includes(`header=Authorization: Bearer ${token}`), true);
-    assert.equal(captured.input.split('\n')[0], 'https://huggingface.co/org/repo/resolve/main/model.gguf');
-  } finally {
-    if (previousCapture === undefined) {
-      delete process.env.FAKE_ARIA2_CAPTURE;
-    } else {
-      process.env.FAKE_ARIA2_CAPTURE = previousCapture;
+test('runAria2 does not read or send the HF token for third-party URLs', { skip: process.platform === 'win32' }, async () => {
+  const token = 'hf_secret_third_party_token';
+  let getTokenCalls = 0;
+  const { result, captured } = await runWithFakeAria2({
+    url: 'https://example.com/model.gguf',
+    output_name: 'model.gguf'
+  }, {
+    getToken: () => {
+      getTokenCalls += 1;
+      return token;
     }
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(getTokenCalls, 0);
+  assert.equal(captured.args.some((arg) => arg.includes(token)), false);
+  assert.equal(captured.input.includes('Authorization'), false);
+  assert.equal(captured.input.includes(token), false);
 });

@@ -22,7 +22,7 @@
     - Pass download URL and auth header via `aria2c` stdin (`-i -`) or a `0600` temporary config file cleaned up immediately after launch.
     - Add unit tests confirming the token never appears in spawned CLI arguments.
 
-- [ ] **[High] Restrict Hugging Face token header strictly to Hugging Face hosts** *(Review 1.3)*
+- [x] **[High] Restrict Hugging Face token header strictly to Hugging Face hosts** *(Review 1.3)*
   - **Files:** `aria2.js:126-128`, `queue.js:158-165`
   - **Tasks:**
     - Only attach the HF `Authorization` header when `file.url` is an `https:` URL hosted on `huggingface.co` or `*.huggingface.co`.
