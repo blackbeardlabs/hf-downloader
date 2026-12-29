@@ -116,11 +116,15 @@ app.whenReady().then(start);
 
 app.on('window-all-closed', () => {
   log('window-all-closed');
-  if (serverHandle?.server) {
-    serverHandle.server.close();
-  }
   if (process.platform !== 'darwin') {
     app.quit();
+  }
+});
+
+app.on('before-quit', () => {
+  log('before-quit');
+  if (serverHandle?.server?.listening) {
+    serverHandle.server.close();
   }
 });
 

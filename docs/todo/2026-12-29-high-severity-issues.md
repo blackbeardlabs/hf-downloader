@@ -40,7 +40,7 @@
 
 ## Reliability & Lifecycle
 
-- [ ] **[High] Fix macOS `window-all-closed` shutting down Express and breaking Dock reactivation** *(Review 2.1)*
+- [x] **[High] Fix macOS `window-all-closed` shutting down Express and breaking Dock reactivation** *(Review 2.1)*
   - **Files:** `electron/main.js:92-108`
   - **Tasks:**
     - Keep `serverHandle.server` listening on `darwin` when all windows are closed so clicking the Dock icon (`activate`) cleanly reopens `BrowserWindow`.

@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.7 - 2026-12-29
+
+### Fixed
+
+- Kept the local server running on macOS after all windows are closed so clicking the Dock icon reopens the app, and moved server shutdown to application quit.
+
 ## 1.4.6 - 2026-12-29
 
 ### Fixed
