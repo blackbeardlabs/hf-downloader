@@ -212,6 +212,8 @@ The dashboard shows downloaded bytes and current speed. Active progress is read 
 
 Set `Maximum download speed` in the dashboard `Settings` modal to cap the active download. Use `0` for unlimited, or enter a value such as `500K`, `10M`, or `1G`. Changing the limit resumes the active partial file immediately with the new cap.
 
+Set `Connections per file` in the same modal to split each file across 1–16 connections per host. The default is 4, mapped to `aria2c -x N -s N --min-split-size=4M`. The value is read when a file starts or restarts.
+
 Auto restart can be configured from the dashboard `Settings` modal. It supports:
 
 - low-speed rule

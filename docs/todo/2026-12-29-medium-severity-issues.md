@@ -66,7 +66,7 @@
 
 ## Performance & Scalability
 
-- [ ] **[Medium] Add configurable multi-connection `aria2c` downloads** *(Review 3.3)*
+- [x] **[Medium] Add configurable multi-connection `aria2c` downloads** *(Review 3.3)*
   - **Files:** `aria2.js`, `settings.js`, `queue.js`, `server.js`, `public/app.js`, `public/index.html`
   - **Tasks:**
     - Expose a configurable "Connections per file" setting (default `4`, range `1–16`) and map it to `-x N -s N --min-split-size=4M`.

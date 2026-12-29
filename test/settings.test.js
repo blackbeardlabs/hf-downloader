@@ -8,11 +8,43 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-settings-')
 process.env.HF_DOWNLOADER_DATA_DIR = dataDir;
 
 const { db } = require('../db');
-const { defaultDownloadPolicy, validateDownloadPolicy } = require('../settings');
+const {
+  defaultDownloadPolicy,
+  validateDownloadPolicy,
+  saveDownloadPolicy,
+  getDownloadPolicy
+} = require('../settings');
 
 after(() => {
   db.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('connections per file defaults to 4 and accepts 1 through 16', () => {
+  assert.equal(validateDownloadPolicy(defaultDownloadPolicy).connectionsPerFile, 4);
+  assert.equal(validateDownloadPolicy({ ...defaultDownloadPolicy, connectionsPerFile: undefined }).connectionsPerFile, 4);
+  for (const value of [1, 4, 16]) {
+    assert.equal(
+      validateDownloadPolicy({ ...defaultDownloadPolicy, connectionsPerFile: value }).connectionsPerFile,
+      value
+    );
+  }
+});
+
+test('connections per file rejects out-of-range and non-integer values', () => {
+  for (const value of [0, 17, 2.5, -1, 'fast']) {
+    assert.throws(
+      () => validateDownloadPolicy({ ...defaultDownloadPolicy, connectionsPerFile: value }),
+      /connectionsPerFile/,
+      String(value)
+    );
+  }
+});
+
+test('connections per file persists in the download policy', () => {
+  const saved = saveDownloadPolicy({ ...defaultDownloadPolicy, connectionsPerFile: 8 });
+  assert.equal(saved.connectionsPerFile, 8);
+  assert.equal(getDownloadPolicy().connectionsPerFile, 8);
 });
 
 test('download speed is unlimited by default', () => {

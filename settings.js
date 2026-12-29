@@ -8,6 +8,7 @@ const LEGACY_HF_DOWNLOAD_ROOT_KEY = 'hfDownloadRoot';
 
 const defaultDownloadPolicy = {
   maxDownloadSpeed: '0',
+  connectionsPerFile: 4,
   autoRestartEnabled: false,
   behavior: {
     applyRules: 'any'
@@ -70,6 +71,7 @@ function validateDownloadPolicy(input) {
   const maxDownloadSpeed = String(src.maxDownloadSpeed ?? policy.maxDownloadSpeed).trim() || '0';
   const maxDownloadSpeedBytes = parseSpeed(maxDownloadSpeed);
   policy.maxDownloadSpeed = maxDownloadSpeedBytes === 0 ? '0' : maxDownloadSpeed;
+  policy.connectionsPerFile = intInRange(src.connectionsPerFile ?? policy.connectionsPerFile, 'connectionsPerFile', 1, 16);
   policy.autoRestartEnabled = bool(src.autoRestartEnabled);
   policy.behavior.applyRules = src.behavior?.applyRules === 'all' ? 'all' : 'any';
 

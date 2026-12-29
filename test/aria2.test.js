@@ -68,6 +68,33 @@ async function runWithFakeAria2(downloadFile, options) {
   }
 }
 
+test('aria2 arguments default to four connections per file', () => {
+  const args = buildAria2Args(file, { maxDownloadSpeed: '0', lowestSpeedLimit: '50K' });
+  assert.equal(args[args.indexOf('-x') + 1], '4');
+  assert.equal(args[args.indexOf('-s') + 1], '4');
+  assert.equal(args.includes('--min-split-size=4M'), true);
+});
+
+test('aria2 arguments apply configured connections per file', () => {
+  const args = buildAria2Args(file, {
+    maxDownloadSpeed: '0',
+    lowestSpeedLimit: '50K',
+    connectionsPerFile: 12
+  });
+  assert.equal(args[args.indexOf('-x') + 1], '12');
+  assert.equal(args[args.indexOf('-s') + 1], '12');
+  assert.equal(args.includes('--min-split-size=4M'), true);
+});
+
+test('aria2 arguments clamp invalid connections per file values', () => {
+  const lowArgs = buildAria2Args(file, { maxDownloadSpeed: '0', connectionsPerFile: 0 });
+  assert.equal(lowArgs[lowArgs.indexOf('-x') + 1], '1');
+  const highArgs = buildAria2Args(file, { maxDownloadSpeed: '0', connectionsPerFile: 99 });
+  assert.equal(highArgs[highArgs.indexOf('-x') + 1], '16');
+  const invalidArgs = buildAria2Args(file, { maxDownloadSpeed: '0', connectionsPerFile: 'fast' });
+  assert.equal(invalidArgs[invalidArgs.indexOf('-x') + 1], '4');
+});
+
 test('aria2 arguments omit the speed cap when downloads are unlimited', () => {
   const args = buildAria2Args(file, { maxDownloadSpeed: '0', lowestSpeedLimit: '50K' });
   assert.equal(args.includes('--file-allocation=none'), true);

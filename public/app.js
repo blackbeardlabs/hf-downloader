@@ -774,6 +774,7 @@ function filterHfPreview() {
 
 function fillSettingsForm(policy) {
   settingsForm.maxDownloadSpeed.value = policy.maxDownloadSpeed;
+  settingsForm.connectionsPerFile.value = policy.connectionsPerFile ?? 4;
   settingsForm.autoRestartEnabled.checked = policy.autoRestartEnabled;
   settingsForm.applyRules.value = policy.behavior.applyRules;
   settingsForm.lowSpeedEnabled.checked = policy.rules.lowSpeed.enabled;
@@ -807,6 +808,7 @@ function modelRootsFromSettingsForm() {
 function policyFromSettingsForm() {
   return {
     maxDownloadSpeed: settingsForm.maxDownloadSpeed.value,
+    connectionsPerFile: Number(settingsForm.connectionsPerFile.value),
     autoRestartEnabled: settingsForm.autoRestartEnabled.checked,
     behavior: {
       applyRules: settingsForm.applyRules.value

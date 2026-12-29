@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.6.0 - 2026-12-29
+
+### Added
+
+- Added a `Connections per file` setting (default 4, range 1–16) that splits each download across multiple `aria2c` connections using `-x N -s N --min-split-size=4M`, applied to local and remote hosts.
+
 ## 1.5.3 - 2026-12-29
 
 ### Changed

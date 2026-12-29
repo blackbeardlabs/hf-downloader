@@ -142,6 +142,12 @@ function classifyDownloadFailure(message, file, context = {}) {
   return { httpStatus: status, nonRetryable: false, error: message };
 }
 
+function connectionsPerFile(options = {}) {
+  const value = Number(options.connectionsPerFile);
+  if (!Number.isInteger(value)) return 4;
+  return Math.min(16, Math.max(1, value));
+}
+
 function buildAria2Args(file, options = {}) {
   const maxDownloadSpeedBytes = speedLimitToBytes(options.maxDownloadSpeed);
   const hasDownloadLimit = maxDownloadSpeedBytes > 0;
@@ -150,6 +156,7 @@ function buildAria2Args(file, options = {}) {
   const effectiveLowestSpeedLimit = hasDownloadLimit && maxDownloadSpeedBytes <= lowestSpeedLimitBytes
     ? '0'
     : lowestSpeedLimit;
+  const connections = connectionsPerFile(options);
   const args = [
     '-c',
     `--file-allocation=${options.fileAllocation || 'none'}`,
@@ -160,6 +167,11 @@ function buildAria2Args(file, options = {}) {
     `--retry-wait=${options.retryWait || 10}`,
     `--timeout=${options.timeout || 60}`,
     `--lowest-speed-limit=${effectiveLowestSpeedLimit}`,
+    '-x',
+    String(connections),
+    '-s',
+    String(connections),
+    '--min-split-size=4M',
     '-d',
     file.output_dir,
     '-i',

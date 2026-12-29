@@ -338,6 +338,7 @@ class HostQueue {
     const options = {
       ...this.options,
       maxDownloadSpeed: policy.maxDownloadSpeed,
+      connectionsPerFile: policy.connectionsPerFile,
       onProgress: (progress) => {
         if (this.active?.reason || this.active?.fileId !== file.id) return;
         this.progress = {

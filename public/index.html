@@ -160,6 +160,11 @@
             <small class="field-note">Use 0 for unlimited. Examples: 500K, 10M, or 1G. A changed limit is applied immediately by resuming the active file.</small>
           </fieldset>
           <fieldset>
+            <legend>Connections</legend>
+            <label>Connections per file <input name="connectionsPerFile" type="number" min="1" max="16" value="4"></label>
+            <small class="field-note">Split each file across 1–16 connections per host. Applies when a file starts or restarts.</small>
+          </fieldset>
+          <fieldset>
             <legend>Hugging Face API Token</legend>
             <div class="settings-token-row">
               <span id="settings-token-status">checking</span>
