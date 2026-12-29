@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.6.1 - 2026-12-29
+
+### Fixed
+
+- Removed the duplicate model scan and oversized `metadata_json` payload from `GET /api/models`: list counts now use a dedicated `COUNT(*)` query and model metadata is returned only by the model detail endpoint.
+
 ## 1.6.0 - 2026-12-29
 
 ### Added

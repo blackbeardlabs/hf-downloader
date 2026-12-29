@@ -72,7 +72,7 @@
     - Expose a configurable "Connections per file" setting (default `4`, range `1–16`) and map it to `-x N -s N --min-split-size=4M`.
     - Persist the setting, pass it through the queue to `buildAria2Args()`, and add validation and argument tests.
 
-- [ ] **[Medium] Remove the full-table scan and double query in `GET /api/models`** *(Review 3.4)*
+- [x] **[Medium] Remove the full-table scan and double query in `GET /api/models`** *(Review 3.4)*
   - **Files:** `server.js`, `db.js`
   - **Tasks:**
     - Add a dedicated `countModels()`/`COUNT(*)` query instead of calling `listModels({}).length`.

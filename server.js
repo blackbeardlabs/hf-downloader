@@ -21,6 +21,7 @@ const {
   listFiles,
   countFiles,
   listModels,
+  countModels,
   getModel
 } = require('./db');
 const { testHost } = require('./ssh');
@@ -358,7 +359,7 @@ function createApp(queue, options = {}) {
       onlyIgnored: req.query.onlyIgnored === 'true'
     };
     const models = listModels(filters);
-    const total = listModels({}).length;
+    const total = countModels();
     res.json({
       models,
       total

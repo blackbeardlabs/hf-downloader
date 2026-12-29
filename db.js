@@ -361,7 +361,7 @@ function deleteSetting(key) {
   return db.prepare('DELETE FROM settings WHERE key = ?').run(key);
 }
 
-function listModels(filters = {}) {
+function buildModelFilter(filters = {}) {
   const clauses = [];
   const values = [];
   if (filters.domain) {
@@ -389,11 +389,25 @@ function listModels(filters = {}) {
     clauses.push('ignored = 0');
   }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return { where, values };
+}
+
+function listModels(filters = {}) {
+  const { where, values } = buildModelFilter(filters);
   return db.prepare(`
-    SELECT * FROM model_index
+    SELECT
+      id, root_dir, path, name, format, domain, architecture, creator,
+      base_model, finetune, quant, params, precision, context_length,
+      size_bytes, modified_at, scanned_at, ignored
+    FROM model_index
     ${where}
     ORDER BY domain ASC, name ASC, path ASC
   `).all(...values);
+}
+
+function countModels(filters = {}) {
+  const { where, values } = buildModelFilter(filters);
+  return db.prepare(`SELECT COUNT(*) AS count FROM model_index ${where}`).get(...values).count;
 }
 
 function getModel(id) {
@@ -481,6 +495,7 @@ module.exports = {
   setSetting,
   deleteSetting,
   listModels,
+  countModels,
   getModel,
   upsertModel,
   deleteModelsNotScannedAt
