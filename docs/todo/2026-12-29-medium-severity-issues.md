@@ -103,7 +103,7 @@
 
 ## UX & Frontend Improvements
 
-- [ ] **[Medium] Stop replacing full job/file tables on every poll** *(Review 4.1)*
+- [x] **[Medium] Stop replacing full job/file tables on every poll** *(Review 4.1)*
   - **Files:** `public/app.js`
   - **Tasks:**
     - Key rows by `job.id` / `file.id` and update changed cell values in place, or only re-render when the serialized row state actually changes so text selection and keyboard focus survive polling.

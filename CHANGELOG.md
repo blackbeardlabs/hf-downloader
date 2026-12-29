@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.6.5 - 2026-12-29
+
+### Changed
+
+- Polling now updates job and file table rows in place, changing only cells whose content changed, so text selection and keyboard focus survive routine refreshes.
+
 ## 1.6.4 - 2026-12-29
 
 ### Changed

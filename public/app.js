@@ -505,44 +505,124 @@ function jobHostLabel(job) {
   return job.host_kind === 'ssh' ? ` · ${job.host_name}` : '';
 }
 
-function renderJobs(jobs) {
-  jobsEl.innerHTML = jobs.map((job) => `
-    <tr class="${job.id === selectedJobId ? 'selected' : ''}" data-job-id="${job.id}">
-      <td class="cell-name">
-        <button class="link truncate" data-action="select" data-id="${job.id}" type="button"></button>
-        <div class="job-meta"></div>
-      </td>
-      <td><span class="status ${job.status}">${job.status}</span></td>
-      <td>${progressBar(job.progress_percent, job.progress_basis === 'files' ? 'file count' : 'bytes')}</td>
-      <td class="cell-number">${job.completed_files}/${job.total_files}</td>
-      <td class="cell-bytes">${downloadedLabel(job)}</td>
-      <td class="cell-number">${speed(job.speed_bps)}</td>
-      <td class="cell-number">${eta(job.eta_seconds)}</td>
-      <td class="actions">${actionButtons(job)}</td>
-    </tr>
-  `).join('');
-  jobsEl.querySelectorAll('.cell-name').forEach((cell, index) => {
-    const job = jobs[index];
-    const button = cell.querySelector('button');
-    button.title = job.name;
-    button.textContent = job.name;
-    cell.querySelector('.job-meta').textContent = job.type + jobHostLabel(job);
+function setCellHtml(cell, html) {
+  if (cell.innerHTML !== html) cell.innerHTML = html;
+}
+
+function setCellText(cell, text) {
+  if (cell.textContent !== text) cell.textContent = text;
+}
+
+function syncRows(tbody, items, keyAttr, createRow, updateRow) {
+  const existing = new Map();
+  for (const row of [...tbody.children]) {
+    const key = row.getAttribute(keyAttr);
+    if (key === null) row.remove();
+    else existing.set(key, row);
+  }
+
+  const ordered = [];
+  for (const item of items) {
+    const key = String(item.id);
+    let row = existing.get(key);
+    if (row) {
+      existing.delete(key);
+    } else {
+      row = createRow();
+    }
+    row.setAttribute(keyAttr, key);
+    updateRow(row, item);
+    ordered.push(row);
+  }
+
+  for (const row of existing.values()) row.remove();
+  ordered.forEach((row, index) => {
+    const current = tbody.children[index];
+    if (current !== row) tbody.insertBefore(row, current || null);
   });
 }
 
+function createJobRow() {
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td class="cell-name">
+      <button class="link truncate" data-action="select" type="button"></button>
+      <div class="job-meta"></div>
+    </td>
+    <td class="cell-status"></td>
+    <td class="cell-progress"></td>
+    <td class="cell-files cell-number"></td>
+    <td class="cell-bytes"></td>
+    <td class="cell-speed cell-number"></td>
+    <td class="cell-eta cell-number"></td>
+    <td class="actions"></td>
+  `;
+  return row;
+}
+
+function updateJobRow(row, job) {
+  const rowClass = job.id === selectedJobId ? 'selected' : '';
+  if (row.className !== rowClass) row.className = rowClass;
+
+  const nameButton = row.querySelector('button[data-action="select"]');
+  if (nameButton.dataset.id !== String(job.id)) nameButton.dataset.id = String(job.id);
+  if (nameButton.title !== job.name) nameButton.title = job.name;
+  if (nameButton.textContent !== job.name) nameButton.textContent = job.name;
+
+  const meta = row.querySelector('.job-meta');
+  const metaText = job.type + jobHostLabel(job);
+  if (meta.textContent !== metaText) meta.textContent = metaText;
+
+  setCellHtml(
+    row.querySelector('.cell-status'),
+    `<span class="status ${escapeHtml(job.status)}">${escapeHtml(job.status)}</span>`
+  );
+  setCellHtml(
+    row.querySelector('.cell-progress'),
+    progressBar(job.progress_percent, job.progress_basis === 'files' ? 'file count' : 'bytes')
+  );
+  setCellText(row.querySelector('.cell-files'), `${job.completed_files}/${job.total_files}`);
+  setCellText(row.querySelector('.cell-bytes'), downloadedLabel(job));
+  setCellText(row.querySelector('.cell-speed'), speed(job.speed_bps));
+  setCellText(row.querySelector('.cell-eta'), eta(job.eta_seconds));
+  setCellHtml(row.querySelector('.actions'), actionButtons(job));
+}
+
+function renderJobs(jobs) {
+  syncRows(jobsEl, jobs, 'data-job-id', createJobRow, updateJobRow);
+}
+
+function createFileRow() {
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td class="cell-name"></td>
+    <td class="cell-status"></td>
+    <td class="cell-progress"></td>
+    <td class="cell-bytes"></td>
+    <td class="cell-speed cell-number"></td>
+    <td class="cell-eta cell-number"></td>
+    <td class="cell-attempts cell-number"></td>
+    <td class="cell-error error"></td>
+  `;
+  return row;
+}
+
+function updateFileRow(row, file) {
+  setCellHtml(row.querySelector('.cell-name'), truncateText(file.relative_path));
+  setCellHtml(
+    row.querySelector('.cell-status'),
+    `<span class="status ${escapeHtml(file.status)}">${escapeHtml(file.status)}</span>`
+  );
+  setCellHtml(row.querySelector('.cell-progress'), progressBar(file.progress_percent));
+  setCellText(row.querySelector('.cell-bytes'), downloadedLabel(file));
+  setCellText(row.querySelector('.cell-speed'), speed(file.speed_bps));
+  setCellText(row.querySelector('.cell-eta'), eta(file.eta_seconds));
+  setCellText(row.querySelector('.cell-attempts'), String(file.attempts));
+  setCellHtml(row.querySelector('.cell-error'), truncateText(file.last_error || ''));
+}
+
 function renderFiles(files) {
-  filesEl.innerHTML = files.map((file) => `
-    <tr>
-      <td class="cell-name">${truncateText(file.relative_path)}</td>
-      <td><span class="status ${file.status}">${file.status}</span></td>
-      <td>${progressBar(file.progress_percent)}</td>
-      <td class="cell-bytes">${downloadedLabel(file)}</td>
-      <td class="cell-number">${speed(file.speed_bps)}</td>
-      <td class="cell-number">${eta(file.eta_seconds)}</td>
-      <td class="cell-number">${file.attempts}</td>
-      <td class="error">${truncateText(file.last_error || '')}</td>
-    </tr>
-  `).join('');
+  syncRows(filesEl, files, 'data-file-id', createFileRow, updateFileRow);
 }
 
 function storageKeyForTable(table) {
