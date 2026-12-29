@@ -95,7 +95,7 @@ function classifyDownloadFailure(message, file) {
   return { httpStatus: status, nonRetryable: false, error: message };
 }
 
-function buildAria2Args(file, options = {}, token = '') {
+function buildAria2Args(file, options = {}) {
   const maxDownloadSpeedBytes = speedLimitToBytes(options.maxDownloadSpeed);
   const hasDownloadLimit = maxDownloadSpeedBytes > 0;
   const lowestSpeedLimit = String(options.lowestSpeedLimit || '50K');
@@ -115,28 +115,55 @@ function buildAria2Args(file, options = {}, token = '') {
     `--lowest-speed-limit=${effectiveLowestSpeedLimit}`,
     '-d',
     file.output_dir,
-    '-o',
-    file.output_name
+    '-i',
+    '-'
   ];
 
   if (hasDownloadLimit) {
     args.push(`--max-download-limit=${maxDownloadSpeedBytes}`);
   }
 
-  if (token) {
-    args.push(`--header=Authorization: Bearer ${token}`);
+  return args;
+}
+
+function buildAria2Input(file, token = '') {
+  const url = String(file?.url || '');
+  if (!url || /[\r\n]/.test(url)) {
+    throw new Error('Download URL is invalid for the aria2c input file');
+  }
+  const outputName = String(file?.output_name || '');
+  if (!outputName || /[\r\n]/.test(outputName)) {
+    throw new Error('Output file name is invalid for the aria2c input file');
+  }
+  const cleanToken = String(token || '');
+  if (/[\r\n]/.test(cleanToken)) {
+    throw new Error('Hugging Face token contains invalid characters');
   }
 
-  args.push(file.url);
-  return args;
+  const lines = [url, `  out=${outputName}`];
+  if (cleanToken) {
+    lines.push(`  header=Authorization: Bearer ${cleanToken}`);
+  }
+  return `${lines.join('\n')}\n`;
 }
 
 function runAria2(file, options = {}) {
   fs.mkdirSync(file.output_dir, { recursive: true });
   const token = typeof options.getToken === 'function' ? options.getToken() : options.token;
-  const args = buildAria2Args(file, options, token);
 
-  const binary = getAria2Binary();
+  let args;
+  let input;
+  try {
+    args = buildAria2Args(file, options);
+    input = buildAria2Input(file, token);
+  } catch (error) {
+    return {
+      child: null,
+      promise: Promise.resolve({ ok: false, error: error.message, nonRetryable: true })
+    };
+  }
+
+  const binary = options.aria2Binary || getAria2Binary();
   if (!binary) {
     return {
       child: null,
@@ -145,8 +172,10 @@ function runAria2(file, options = {}) {
   }
 
   const child = spawn(binary, args, {
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['pipe', 'pipe', 'pipe']
   });
+  child.stdin.on('error', () => {});
+  child.stdin.end(input);
 
   let stderr = '';
   let stdout = '';
@@ -185,6 +214,7 @@ function runAria2(file, options = {}) {
 module.exports = {
   runAria2,
   buildAria2Args,
+  buildAria2Input,
   speedLimitToBytes,
   maskToken,
   parseAria2Progress,

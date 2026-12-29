@@ -15,7 +15,7 @@
     - Add Express middleware validating the `Host` header (`localhost` / `127.0.0.1`) and rejecting cross-origin `Origin` headers to prevent LAN exposure, CSRF on bodyless `POST` routes (`/api/models/scan`, `/api/system/aria2/install`), and DNS rebinding.
     - Add tests verifying cross-origin and non-localhost `Host` requests are rejected.
 
-- [ ] **[High] Remove Hugging Face token from `aria2c` command-line arguments (`argv`)** *(Review 1.2)*
+- [x] **[High] Remove Hugging Face token from `aria2c` command-line arguments (`argv`)** *(Review 1.2)*
   - **Files:** `aria2.js:101-166`
   - **Tasks:**
     - Stop passing `--header=Authorization: Bearer <token>` via `argv` (which exposes the token in `ps aux`, Activity Monitor, and `/proc/<pid>/cmdline`).

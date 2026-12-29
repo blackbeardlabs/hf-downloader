@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.4 - 2026-12-29
+
+### Fixed
+
+- Passed the `aria2c` download URL, output filename, and Hugging Face authorization header through stdin input (`-i -`) instead of command-line arguments, so the HF token no longer appears in process listings such as `ps aux` or Activity Monitor.
+
 ## 1.4.3 - 2026-12-29
 
 ### Fixed
