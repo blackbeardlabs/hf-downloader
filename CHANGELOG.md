@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.6.2 - 2026-12-29
+
+### Changed
+
+- Added SQLite indexes for file/job/model lookups and configured a 5-second `busy_timeout` to reduce query scans and transient lock failures.
+
 ## 1.6.1 - 2026-12-29
 
 ### Fixed

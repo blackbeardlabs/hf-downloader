@@ -24,6 +24,7 @@ tightenDatabasePermissions();
 const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 5000');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS hosts (
@@ -103,6 +104,10 @@ CREATE TABLE IF NOT EXISTS model_index (
   scanned_at TEXT NOT NULL,
   ignored INTEGER DEFAULT 0
 );
+
+CREATE INDEX IF NOT EXISTS idx_files_job_status ON files(job_id, status);
+CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+CREATE INDEX IF NOT EXISTS idx_model_index_ignored_domain_format ON model_index(ignored, domain, format);
 `);
 
 if (!db.pragma('table_info(jobs)').some((column) => column.name === 'host_id')) {

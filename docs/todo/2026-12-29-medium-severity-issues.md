@@ -79,7 +79,7 @@
     - Omit `metadata_json` from the list query and load it only for `GET /api/models/:id`.
     - Add tests verifying filtered counts and list/detail responses.
 
-- [ ] **[Medium] Add SQLite indexes and `busy_timeout`** *(Review 3.5)*
+- [x] **[Medium] Add SQLite indexes and `busy_timeout`** *(Review 3.5)*
   - **Files:** `db.js`
   - **Tasks:**
     - Add indexes on `files(job_id, status)`, `jobs(status)`, and `model_index(ignored, domain, format)`.
