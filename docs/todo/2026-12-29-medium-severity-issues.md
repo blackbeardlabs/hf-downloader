@@ -137,7 +137,7 @@
 
 ## Architecture, Database, Testing & Packaging
 
-- [ ] **[Medium] Add schema migrations and a testable database initializer** *(Review 5.1)*
+- [x] **[Medium] Add schema migrations and a testable database initializer** *(Review 5.1)*
   - **Files:** `db.js`
   - **Tasks:**
     - Introduce a `PRAGMA user_version`-based migration sequence for schema changes instead of ad-hoc `ALTER TABLE` try/catch blocks.

@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.2 - 2026-12-30
+
+### Changed
+
+- Added a `PRAGMA user_version`-based schema migration sequence and an `initDb(dataDir)` factory in `db.js`, while keeping the default module export compatible with existing callers.
+
 ## 1.8.1 - 2026-12-30
 
 ### Changed

@@ -2,12 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-const dataDir = process.env.HF_DOWNLOADER_DATA_DIR || path.join(__dirname, 'data');
-fs.mkdirSync(dataDir, { recursive: true });
+const DEFAULT_DATA_DIR = process.env.HF_DOWNLOADER_DATA_DIR || path.join(__dirname, 'data');
 
-const dbPath = path.join(dataDir, 'app.db');
-
-function tightenDatabasePermissions() {
+function tightenDatabasePermissions(dbPath) {
   for (const file of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
     try {
       fs.chmodSync(file, 0o600);
@@ -15,18 +12,9 @@ function tightenDatabasePermissions() {
   }
 }
 
-try {
-  const handle = fs.openSync(dbPath, 'a', 0o600);
-  fs.closeSync(handle);
-} catch {}
-tightenDatabasePermissions();
-
-const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
-db.pragma('busy_timeout = 5000');
-
-db.exec(`
+const MIGRATIONS = [
+  (db) => {
+    db.exec(`
 CREATE TABLE IF NOT EXISTS hosts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -107,20 +95,50 @@ CREATE TABLE IF NOT EXISTS model_index (
 
 CREATE INDEX IF NOT EXISTS idx_files_job_status ON files(job_id, status);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
-CREATE INDEX IF NOT EXISTS idx_model_index_ignored_domain_format ON model_index(ignored, domain, format);
 `);
+    const jobColumns = db.pragma('table_info(jobs)');
+    if (!jobColumns.some((column) => column.name === 'host_id')) {
+      db.exec('ALTER TABLE jobs ADD COLUMN host_id INTEGER REFERENCES hosts(id)');
+    }
+    const modelColumns = db.pragma('table_info(model_index)');
+    if (!modelColumns.some((column) => column.name === 'ignored')) {
+      db.exec('ALTER TABLE model_index ADD COLUMN ignored INTEGER DEFAULT 0');
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS idx_model_index_ignored_domain_format ON model_index(ignored, domain, format)');
+  }
+];
 
-if (!db.pragma('table_info(jobs)').some((column) => column.name === 'host_id')) {
-  db.exec('ALTER TABLE jobs ADD COLUMN host_id INTEGER REFERENCES hosts(id)');
+function migrateDatabase(db) {
+  const currentVersion = Number(db.pragma('user_version', { simple: true })) || 0;
+  for (let version = currentVersion; version < MIGRATIONS.length; version += 1) {
+    const apply = db.transaction(() => {
+      MIGRATIONS[version](db);
+      db.pragma(`user_version = ${version + 1}`);
+    });
+    apply();
+  }
 }
 
-try {
-  db.prepare('ALTER TABLE model_index ADD COLUMN ignored INTEGER DEFAULT 0').run();
-} catch {
-  // Column already exists
+function openDatabase(dataDir) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const dbPath = path.join(dataDir, 'app.db');
+  try {
+    const handle = fs.openSync(dbPath, 'a', 0o600);
+    fs.closeSync(handle);
+  } catch {}
+  tightenDatabasePermissions(dbPath);
+
+  const db = new Database(dbPath);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+  migrateDatabase(db);
+  tightenDatabasePermissions(dbPath);
+  return db;
 }
 
-tightenDatabasePermissions();
+function initDb(dataDir = DEFAULT_DATA_DIR) {
+  const db = openDatabase(dataDir);
 
 function now() {
   return new Date().toISOString();
@@ -472,36 +490,44 @@ function deleteModelsNotScannedAt(stamp) {
   return db.prepare('DELETE FROM model_index WHERE scanned_at != ?').run(stamp);
 }
 
+  return {
+    db,
+    now,
+    resetInterruptedWork,
+    repairLegacyCompletedFileSizes,
+    listHosts,
+    getHost,
+    getLocalHost,
+    createHost,
+    updateHost,
+    deleteHost,
+    createJob,
+    addFile,
+    getJob,
+    listJobs,
+    getJobWithStats,
+    listFiles,
+    nextQueuedFile,
+    updateJob,
+    updateFile,
+    markQueuedFiles,
+    hasIncompleteFiles,
+    countFiles,
+    deleteJob,
+    getSetting,
+    setSetting,
+    deleteSetting,
+    listModels,
+    countModels,
+    getModel,
+    upsertModel,
+    deleteModelsNotScannedAt,
+  };
+}
+
+const defaultStore = initDb();
+
 module.exports = {
-  db,
-  now,
-  resetInterruptedWork,
-  repairLegacyCompletedFileSizes,
-  listHosts,
-  getHost,
-  getLocalHost,
-  createHost,
-  updateHost,
-  deleteHost,
-  createJob,
-  addFile,
-  getJob,
-  listJobs,
-  getJobWithStats,
-  listFiles,
-  nextQueuedFile,
-  updateJob,
-  updateFile,
-  markQueuedFiles,
-  hasIncompleteFiles,
-  countFiles,
-  deleteJob,
-  getSetting,
-  setSetting,
-  deleteSetting,
-  listModels,
-  countModels,
-  getModel,
-  upsertModel,
-  deleteModelsNotScannedAt
+  initDb,
+  ...defaultStore
 };
