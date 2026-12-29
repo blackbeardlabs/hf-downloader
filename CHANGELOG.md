@@ -2,7 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
-## Unreleased
+## 1.5.0 - 2026-12-29
+
+### Added
+
+- Configure and test SSH hosts in Settings, then choose a local or remote destination for Hugging Face and URL jobs.
+- Download in parallel across hosts with independent progress, pause, resume, retry and speed controls for one active file per host.
 
 ## 1.4.14 - 2026-12-29
 

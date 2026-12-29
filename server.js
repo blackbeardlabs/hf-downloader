@@ -7,6 +7,12 @@ const {
   db,
   resetInterruptedWork,
   repairLegacyCompletedFileSizes,
+  listHosts,
+  getHost,
+  getLocalHost,
+  createHost,
+  updateHost,
+  deleteHost,
   createJob,
   addFile,
   listJobs,
@@ -17,6 +23,7 @@ const {
   listModels,
   getModel
 } = require('./db');
+const { testHost } = require('./ssh');
 const { DownloadQueue } = require('./queue');
 const { fetchRepoFiles } = require('./hf');
 const { safeRelativePath, assertSafeTargetDir, splitOutput, filenameFromUrl } = require('./paths');
@@ -103,6 +110,9 @@ function publicJob(job, speedBps = 0) {
     name: job.name,
     status: job.status,
     target_dir: job.target_dir,
+    host_id: job.host_id,
+    host_name: job.host_name,
+    host_kind: job.host_kind,
     created_at: job.created_at,
     updated_at: job.updated_at,
     error: job.error,
@@ -210,6 +220,45 @@ function saveDownloadPolicyForQueue(queue, input) {
     ? queue.restartActiveForSpeedLimit()
     : false;
   return { policy, restartedActiveDownload };
+}
+
+function sshFields(input = {}) {
+  const { kind = 'ssh', ssh_host, ssh_port = 22, ssh_user = '', ssh_key = '' } = input;
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (kind !== 'ssh') throw new Error('Only SSH hosts can be configured');
+  if (!name || name.length > 64) throw new Error('Host name must be 1 to 64 characters');
+  if (typeof ssh_host !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,252}$/.test(ssh_host)) {
+    throw new Error('A valid SSH host is required');
+  }
+  if (typeof ssh_user !== 'string' || !/^[A-Za-z0-9._@-]{0,64}$/.test(ssh_user)) {
+    throw new Error('Invalid SSH user');
+  }
+  if (!Number.isInteger(ssh_port) || ssh_port < 1 || ssh_port > 65535) {
+    throw new Error('SSH port must be an integer from 1 to 65535');
+  }
+  if (typeof ssh_key !== 'string' || /[\r\n\0]/.test(ssh_key)) {
+    throw new Error('SSH key file path must be a single line without NUL characters');
+  }
+  return { name, ssh_host, ssh_port, ssh_user, ssh_key };
+}
+
+function downloadHost(id) {
+  if (id == null) return getLocalHost();
+  const host = Number.isSafeInteger(id) && getHost(id);
+  if (!host) throw new Error('host_id must reference an existing host');
+  return host;
+}
+
+function downloadDirectory(body, host, localDirectory) {
+  if (host.kind === 'ssh') {
+    if (typeof body.targetDir !== 'string' || !body.targetDir.trim() || body.targetDir.includes('\0')) {
+      throw new Error('A remote targetDir is required');
+    }
+    return body.targetDir;
+  }
+  const directory = localDirectory();
+  fs.mkdirSync(directory, { recursive: true });
+  return directory;
 }
 
 function createApp(queue, options = {}) {
@@ -366,6 +415,40 @@ function createApp(queue, options = {}) {
     }
   });
 
+  app.get('/api/hosts', (req, res) => {
+    res.json({ hosts: listHosts() });
+  });
+
+  app.post('/api/hosts', (req, res) => {
+    res.status(201).json({ host: createHost(sshFields(req.body)) });
+  });
+
+  app.param('hostId', (req, res, next, id) => {
+    const host = getHost(id);
+    if (!host) return res.status(404).json({ error: 'Host not found' });
+    if (host.kind === 'local') return res.status(400).json({ error: 'The local host is managed automatically' });
+    req.downloadHost = host;
+    next();
+  });
+
+  app.put('/api/hosts/:hostId', (req, res) => {
+    const host = req.downloadHost;
+    res.json({ host: updateHost(host.id, sshFields({ ...host, ...req.body })) });
+  });
+
+  app.delete('/api/hosts/:hostId', (req, res) => {
+    const { id } = req.downloadHost;
+    if (db.prepare('SELECT 1 FROM jobs WHERE host_id = ? LIMIT 1').get(id)) {
+      return res.status(409).json({ error: 'Delete jobs referencing this host first' });
+    }
+    deleteHost(id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/hosts/:hostId/test', asyncHandler(async (req, res) => {
+    res.json(await testHost(req.downloadHost));
+  }));
+
   app.get('/api/jobs', (req, res) => {
     res.json({ jobs: listJobs().map((job) => publicJob(job, queue.speedForJob(job.id))) });
   });
@@ -392,10 +475,11 @@ function createApp(queue, options = {}) {
     return res.status(400).json({ error: 'urls must contain at least one URL' });
   }
 
-  const targetDir = assertSafeTargetDir(body.targetDir);
-  fs.mkdirSync(targetDir, { recursive: true });
+  const host = downloadHost(body.host_id);
+  const targetDir = downloadDirectory(body, host, () => assertSafeTargetDir(body.targetDir));
 
   const job = createJob({
+    host_id: host.id,
     type: 'url_list',
     name: String(body.name || 'manual-downloads').trim() || 'manual-downloads',
     targetDir
@@ -403,7 +487,7 @@ function createApp(queue, options = {}) {
 
   urls.forEach((url, index) => {
     const relativePath = filenameFromUrl(url, index);
-    const output = splitOutput(targetDir, relativePath);
+    const output = splitOutput(targetDir, relativePath, host.kind === 'ssh');
     addFile({
       jobId: job.id,
       url,
@@ -439,8 +523,8 @@ function createApp(queue, options = {}) {
   const body = req.body || {};
   const repoType = body.repoType || 'model';
   const revision = body.revision || 'main';
-  const targetDir = hfTargetDirFromBody(body);
-  fs.mkdirSync(targetDir, { recursive: true });
+  const host = downloadHost(body.host_id);
+  const targetDir = downloadDirectory(body, host, () => hfTargetDirFromBody(body));
   const selectedPaths = Array.isArray(body.selectedFiles)
     ? new Set(body.selectedFiles.map((item) => safeRelativePath(item)))
     : null;
@@ -463,13 +547,14 @@ function createApp(queue, options = {}) {
   }
 
   const job = createJob({
+    host_id: host.id,
     type: 'hf_repo',
     name: `${body.repoId}@${revision}`,
     targetDir
   });
 
   files.forEach((file) => {
-    const output = splitOutput(targetDir, file.relativePath);
+    const output = splitOutput(targetDir, file.relativePath, host.kind === 'ssh');
     addFile({
       jobId: job.id,
       url: file.url,
@@ -486,7 +571,7 @@ function createApp(queue, options = {}) {
   app.put('/api/jobs/:id/start', (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: 'job not found' });
-  ensureAria2();
+  if (job.host_kind === 'local') ensureAria2();
   queue.startJob(job.id);
   res.json({ job: publicJob(getJobWithStats(job.id), queue.speedForJob(job.id)) });
   });
@@ -494,7 +579,7 @@ function createApp(queue, options = {}) {
   app.put('/api/jobs/:id/resume', (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: 'job not found' });
-  ensureAria2();
+  if (job.host_kind === 'local') ensureAria2();
   queue.startJob(job.id);
   res.json({ job: publicJob(getJobWithStats(job.id), queue.speedForJob(job.id)) });
   });
@@ -522,6 +607,9 @@ function createApp(queue, options = {}) {
 
   app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
+  if (err.code === 'SQLITE_CONSTRAINT_UNIQUE' && err.message.includes('hosts.name')) {
+    return res.status(400).json({ error: 'A host with that name already exists' });
+  }
   const message = err && err.message ? err.message : 'Unexpected server error';
   res.status(400).json({ error: message });
   });

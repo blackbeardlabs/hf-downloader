@@ -26,6 +26,28 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 db.exec(`
+CREATE TABLE IF NOT EXISTS hosts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  kind TEXT NOT NULL DEFAULT 'ssh' CHECK (kind IN ('local', 'ssh')),
+  ssh_host TEXT,
+  ssh_port INTEGER NOT NULL DEFAULT 22,
+  ssh_user TEXT,
+  ssh_key TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS single_local_host ON hosts(kind) WHERE kind = 'local';
+CREATE TRIGGER IF NOT EXISTS protect_local_delete BEFORE DELETE ON hosts
+WHEN OLD.kind = 'local'
+BEGIN SELECT RAISE(ABORT, 'Cannot delete the local host'); END;
+CREATE TRIGGER IF NOT EXISTS protect_local_update BEFORE UPDATE ON hosts
+WHEN OLD.kind = 'local'
+BEGIN SELECT RAISE(ABORT, 'Cannot modify the local host'); END;
+
+INSERT INTO hosts (name, kind)
+SELECT 'This machine', 'local' WHERE NOT EXISTS (SELECT 1 FROM hosts WHERE kind = 'local');
+
 CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   type TEXT NOT NULL,
@@ -83,6 +105,10 @@ CREATE TABLE IF NOT EXISTS model_index (
 );
 `);
 
+if (!db.pragma('table_info(jobs)').some((column) => column.name === 'host_id')) {
+  db.exec('ALTER TABLE jobs ADD COLUMN host_id INTEGER REFERENCES hosts(id)');
+}
+
 try {
   db.prepare('ALTER TABLE model_index ADD COLUMN ignored INTEGER DEFAULT 0').run();
 } catch {
@@ -118,7 +144,8 @@ function repairLegacyCompletedFileSizes() {
   const rows = db.prepare(`
     SELECT id, output_dir, output_name, size
     FROM files
-    WHERE status = 'completed' AND size > 0 AND size <= 1024
+    WHERE job_id IN (SELECT id FROM jobs WHERE host_id IS NULL OR host_id = (SELECT id FROM hosts WHERE kind = 'local'))
+      AND status = 'completed' AND size > 0 AND size <= 1024
   `).all();
   if (!rows.length) return 0;
 
@@ -148,12 +175,47 @@ function repairLegacyCompletedFileSizes() {
   return repaired;
 }
 
-function createJob({ type, name, targetDir }) {
+function listHosts() {
+  return db.prepare('SELECT * FROM hosts ORDER BY kind, name').all();
+}
+
+function getLocalHost() {
+  return db.prepare("SELECT * FROM hosts WHERE kind = 'local'").get();
+}
+
+function getHost(id) {
+  return db.prepare('SELECT * FROM hosts WHERE id = ?').get(id);
+}
+
+function createHost({ name, kind = 'ssh', ssh_host = null, ssh_port = 22, ssh_user = '', ssh_key = '' }) {
+  const info = db.prepare(`
+    INSERT INTO hosts (name, kind, ssh_host, ssh_port, ssh_user, ssh_key)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(name, kind, ssh_host, ssh_port, ssh_user, ssh_key);
+  return getHost(info.lastInsertRowid);
+}
+
+function updateHost(id, fields) {
+  const host = getHost(id);
+  if (!host) throw new Error('Host not found');
+  db.prepare(`
+    UPDATE hosts SET name = @name, kind = @kind, ssh_host = @ssh_host,
+      ssh_port = @ssh_port, ssh_user = @ssh_user, ssh_key = @ssh_key
+    WHERE id = @id
+  `).run({ ...host, ...fields, id });
+  return getHost(id);
+}
+
+function deleteHost(id) {
+  return db.prepare('DELETE FROM hosts WHERE id = ?').run(id);
+}
+
+function createJob({ type, name, targetDir, host_id = getLocalHost().id }) {
   const stamp = now();
   const info = db.prepare(`
-    INSERT INTO jobs (type, name, status, target_dir, created_at, updated_at)
-    VALUES (?, ?, 'queued', ?, ?, ?)
-  `).run(type, name, targetDir, stamp, stamp);
+    INSERT INTO jobs (type, name, status, target_dir, created_at, updated_at, host_id)
+    VALUES (?, ?, 'queued', ?, ?, ?, ?)
+  `).run(type, name, targetDir, stamp, stamp, host_id);
   return getJob(info.lastInsertRowid);
 }
 
@@ -178,20 +240,25 @@ function addFile(file) {
   return info.lastInsertRowid;
 }
 
+const hostJoin = `LEFT JOIN hosts h ON h.id = COALESCE(j.host_id, (SELECT id FROM hosts WHERE kind = 'local'))`;
+
 function getJob(id) {
-  return db.prepare('SELECT * FROM jobs WHERE id = ?').get(id);
+  return db.prepare(`
+    SELECT j.*, h.name AS host_name, h.kind AS host_kind FROM jobs j ${hostJoin} WHERE j.id = ?
+  `).get(id);
 }
 
 function listJobs() {
   return db.prepare(`
     SELECT
-      j.*,
+      j.*, h.name AS host_name, h.kind AS host_kind,
       COUNT(f.id) AS total_files,
       SUM(CASE WHEN f.status = 'completed' THEN 1 ELSE 0 END) AS completed_files,
       COALESCE(SUM(f.downloaded), 0) AS downloaded_bytes,
       COALESCE(SUM(CASE WHEN f.size IS NOT NULL THEN f.size ELSE 0 END), 0) AS total_bytes,
       SUM(CASE WHEN f.size IS NULL AND f.status NOT IN ('completed', 'skipped') THEN 1 ELSE 0 END) AS unknown_size_files
     FROM jobs j
+    ${hostJoin}
     LEFT JOIN files f ON f.job_id = j.id
     GROUP BY j.id
     ORDER BY j.id DESC
@@ -201,13 +268,14 @@ function listJobs() {
 function getJobWithStats(id) {
   return db.prepare(`
     SELECT
-      j.*,
+      j.*, h.name AS host_name, h.kind AS host_kind,
       COUNT(f.id) AS total_files,
       SUM(CASE WHEN f.status = 'completed' THEN 1 ELSE 0 END) AS completed_files,
       COALESCE(SUM(f.downloaded), 0) AS downloaded_bytes,
       COALESCE(SUM(CASE WHEN f.size IS NOT NULL THEN f.size ELSE 0 END), 0) AS total_bytes,
       SUM(CASE WHEN f.size IS NULL AND f.status NOT IN ('completed', 'skipped') THEN 1 ELSE 0 END) AS unknown_size_files
     FROM jobs j
+    ${hostJoin}
     LEFT JOIN files f ON f.job_id = j.id
     WHERE j.id = ?
     GROUP BY j.id
@@ -390,6 +458,12 @@ module.exports = {
   now,
   resetInterruptedWork,
   repairLegacyCompletedFileSizes,
+  listHosts,
+  getHost,
+  getLocalHost,
+  createHost,
+  updateHost,
+  deleteHost,
   createJob,
   addFile,
   getJob,
