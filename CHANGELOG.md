@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.3 - 2026-12-29
+
+### Fixed
+
+- Bound the local API server to `127.0.0.1` and added `Host`/`Origin` validation that rejects non-local hosts and cross-origin requests, preventing LAN exposure, CSRF, and DNS-rebinding attacks.
+
 ## 1.4.2 - 2026-12-29
 
 ### Fixed

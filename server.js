@@ -192,6 +192,49 @@ function publicFile(file, queue) {
   };
 }
 
+const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
+
+function parseHostHeader(value) {
+  if (typeof value !== 'string' || !value || value !== value.trim()) return null;
+  const match = /^(localhost|127\.0\.0\.1)(?::(\d{1,5}))?$/i.exec(value);
+  if (!match) return null;
+  let port = null;
+  if (match[2] !== undefined) {
+    port = Number(match[2]);
+    if (port < 1 || port > 65535) return null;
+  }
+  return { hostname: match[1].toLowerCase(), port };
+}
+
+function isAllowedRequestOrigin(origin, requestHost) {
+  if (typeof origin !== 'string' || !origin) return false;
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (parsed.pathname !== '/' || parsed.search || parsed.hash) return false;
+  const hostname = parsed.hostname.toLowerCase();
+  if (!LOOPBACK_HOSTNAMES.has(hostname) || hostname !== requestHost.hostname) return false;
+  const originPort = parsed.port || '80';
+  const requestPort = requestHost.port === null ? '80' : String(requestHost.port);
+  return originPort === requestPort;
+}
+
+function localRequestGuard(req, res, next) {
+  const requestHost = parseHostHeader(req.headers.host);
+  if (!requestHost) {
+    return res.status(403).json({ error: 'Forbidden: invalid Host header' });
+  }
+  if (req.headers.origin !== undefined && !isAllowedRequestOrigin(req.headers.origin, requestHost)) {
+    return res.status(403).json({ error: 'Forbidden: cross-origin request rejected' });
+  }
+  return next();
+}
+
 function saveDownloadPolicyForQueue(queue, input) {
   const previousPolicy = getDownloadPolicy();
   const policy = saveDownloadPolicy(input || {});
@@ -203,6 +246,7 @@ function saveDownloadPolicyForQueue(queue, input) {
 
 function createApp(queue, options = {}) {
   const app = express();
+  app.use(localRequestGuard);
   app.use(express.json({ limit: '1mb' }));
   app.use('/vendor/fontawesome', express.static(path.join(__dirname, 'node_modules', '@fortawesome', 'fontawesome-free')));
   app.use('/vendor/marked', express.static(path.join(__dirname, 'node_modules', 'marked', 'lib')));
@@ -529,7 +573,7 @@ function startServer(options = {}) {
 
   const app = createApp(queue, options);
   const port = Number(options.port ?? PORT);
-  const server = app.listen(port, () => {
+  const server = app.listen(port, '127.0.0.1', () => {
     if (options.log !== false) {
       console.log(`hf-downloader listening at http://localhost:${port}`);
     }

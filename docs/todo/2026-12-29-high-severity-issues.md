@@ -8,7 +8,7 @@
 
 ## Security & Privacy
 
-- [ ] **[Critical] Bind Express to `127.0.0.1` and enforce `Host`/`Origin` validation** *(Review 1.1)*
+- [x] **[Critical] Bind Express to `127.0.0.1` and enforce `Host`/`Origin` validation** *(Review 1.1)*
   - **Files:** `server.js:196-515`, `server.js:529`
   - **Tasks:**
     - Bind `app.listen(port, '127.0.0.1', ...)` by default instead of listening on all interfaces (`0.0.0.0` / `::`).

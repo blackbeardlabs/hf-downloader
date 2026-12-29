@@ -91,6 +91,8 @@ Open:
 http://localhost:3021
 ```
 
+The server listens only on `127.0.0.1` and rejects requests with a non-local `Host` header or a cross-origin `Origin` header, so the API is not exposed to other devices on your network.
+
 ## Environment
 
 Edit `.env`:
