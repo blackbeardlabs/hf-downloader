@@ -55,7 +55,7 @@
     - When a model file sits directly inside the models root (`containerDir === rootDir`), search only that directory at depth 0 instead of recursively scanning the entire models root.
     - Cap README recursion strictly to the model's own container/subdirectory so an unrelated model's README is never returned.
 
-- [ ] **[Medium] Preserve partial metadata for large GGUF headers** *(Review 2.11)*
+- [x] **[Medium] Preserve partial metadata for large GGUF headers** *(Review 2.11)*
   - **Files:** `modelIndexer.js`
   - **Tasks:**
     - Return the partially accumulated metadata object when the GGUF read buffer limit is reached instead of discarding everything.

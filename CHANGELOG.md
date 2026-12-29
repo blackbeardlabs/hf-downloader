@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.5.2 - 2026-12-29
+
+### Fixed
+
+- Improved GGUF metadata parsing: metadata parsed before the 16 MB read-buffer limit is preserved, oversized metadata arrays are rejected, and `uint64`/`int64`/`float64` values are now decoded instead of discarded.
+
 ## 1.5.1 - 2026-12-29
 
 ### Fixed

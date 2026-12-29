@@ -224,6 +224,8 @@ class BufferReader {
   }
 }
 
+const MAX_GGUF_ARRAY_LENGTH = 1000000;
+
 function readGgufValue(reader, type, depth = 0) {
   if (depth > 2) return null;
   if (type === 0 || type === 1) {
@@ -254,13 +256,30 @@ function readGgufValue(reader, type, depth = 0) {
     return value;
   }
   if (type === 8) return reader.string();
-  if (type === 10 || type === 11 || type === 12) {
-    reader.skip(8);
-    return null;
+  if (type === 10) {
+    reader.ensure(8);
+    const value = Number(reader.buffer.readBigUInt64LE(reader.offset));
+    reader.offset += 8;
+    return value;
+  }
+  if (type === 11) {
+    reader.ensure(8);
+    const value = Number(reader.buffer.readBigInt64LE(reader.offset));
+    reader.offset += 8;
+    return value;
+  }
+  if (type === 12) {
+    reader.ensure(8);
+    const value = reader.buffer.readDoubleLE(reader.offset);
+    reader.offset += 8;
+    return value;
   }
   if (type === 9) {
     const innerType = reader.u32();
     const length = reader.u64();
+    if (length > MAX_GGUF_ARRAY_LENGTH) {
+      throw new Error('GGUF array length exceeds supported limit');
+    }
     const values = [];
     for (let i = 0; i < length; i += 1) {
       const value = readGgufValue(reader, innerType, depth + 1);
@@ -273,6 +292,7 @@ function readGgufValue(reader, type, depth = 0) {
 
 function readGgufMetadata(filePath) {
   const fd = fs.openSync(filePath, 'r');
+  let metadata = {};
   try {
     const readSize = Math.min(fs.fstatSync(fd).size, 16 * 1024 * 1024);
     const buffer = Buffer.alloc(readSize);
@@ -283,7 +303,7 @@ function readGgufMetadata(filePath) {
     const version = reader.u32();
     const tensorCount = reader.u64();
     const metadataCount = reader.u64();
-    const metadata = {
+    metadata = {
       gguf_version: version,
       tensor_count: tensorCount
     };
@@ -295,7 +315,7 @@ function readGgufMetadata(filePath) {
     }
     return metadata;
   } catch {
-    return {};
+    return metadata;
   } finally {
     fs.closeSync(fd);
   }
