@@ -66,12 +66,44 @@ function httpStatusFromMessage(message) {
   return null;
 }
 
-function classifyDownloadFailure(message, file) {
+const TERMINAL_ARIA2_EXIT_CODES = new Map([
+  [3, 'Download resource not found'],
+  [4, 'Download resource not found after maximum file-not-found retries'],
+  [9, 'Not enough disk space'],
+  [11, 'The same file is already being downloaded'],
+  [13, 'The output file already exists'],
+  [14, 'Could not rename the output file'],
+  [15, 'Could not open the existing output file'],
+  [16, 'Could not create or truncate the output file'],
+  [17, 'File I/O error'],
+  [18, 'Could not create the output directory'],
+  [23, 'Too many redirects'],
+  [24, 'HTTP authorization failed'],
+  [28, 'Invalid aria2c option or argument']
+]);
+
+function classifyDownloadFailure(message, file, context = {}) {
   const status = httpStatusFromMessage(message);
   const url = String(file?.url || '');
   const text = String(message || '').toLowerCase();
   const isHuggingFace = /(^|\.)huggingface\.co\//i.test(url);
   const authFailure = status === 401 || status === 403;
+
+  if (context.childError) {
+    return {
+      httpStatus: status,
+      nonRetryable: true,
+      error: message || 'aria2c failed to start. Make sure aria2c is installed and available in PATH.'
+    };
+  }
+
+  if (status === 404 || status === 410) {
+    return {
+      httpStatus: status,
+      nonRetryable: true,
+      error: `Download not found (HTTP ${status}). Check that the URL is correct and still available.\n\n${message}`
+    };
+  }
 
   if (authFailure) {
     const hint = isHuggingFace
@@ -89,6 +121,15 @@ function classifyDownloadFailure(message, file) {
       httpStatus: status,
       nonRetryable: true,
       error: `Hugging Face gated repo access is required. Open the repo in your browser, agree/request access with the same account, save a valid HF token in Settings, then resume the job.\n\n${message}`
+    };
+  }
+
+  const exitCode = Number(context.code);
+  if (Number.isInteger(exitCode) && TERMINAL_ARIA2_EXIT_CODES.has(exitCode)) {
+    return {
+      httpStatus: status,
+      nonRetryable: true,
+      error: `${TERMINAL_ARIA2_EXIT_CODES.get(exitCode)} (aria2c exit code ${exitCode}).\n\n${message}`
     };
   }
 
@@ -184,7 +225,12 @@ function runAria2(file, options = {}) {
   if (!binary) {
     return {
       child: null,
-      promise: Promise.resolve({ ok: false, error: 'aria2c was not found. Install aria2 and make sure aria2c is available.', childError: true })
+      promise: Promise.resolve({
+        ok: false,
+        error: 'aria2c was not found. Install aria2 and make sure aria2c is available.',
+        childError: true,
+        nonRetryable: true
+      })
     };
   }
 
@@ -212,7 +258,12 @@ function runAria2(file, options = {}) {
 
   const promise = new Promise((resolve) => {
     child.on('error', (error) => {
-      resolve({ ok: false, error: maskToken(error.message, token), childError: true });
+      resolve({
+        ok: false,
+        error: maskToken(error.message, token),
+        childError: true,
+        nonRetryable: true
+      });
     });
     child.on('close', (code, signal) => {
       if (code === 0) {
@@ -220,7 +271,7 @@ function runAria2(file, options = {}) {
         return;
       }
       const message = stderr || stdout || `aria2c exited with code ${code || 'none'} signal ${signal || 'none'}`;
-      const failure = classifyDownloadFailure(maskToken(message.trim(), token), file);
+      const failure = classifyDownloadFailure(maskToken(message.trim(), token), file, { code, signal });
       resolve({ ok: false, ...failure, code, signal });
     });
   });

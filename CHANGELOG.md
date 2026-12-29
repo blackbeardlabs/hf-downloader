@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.9 - 2026-12-29
+
+### Fixed
+
+- Stopped persistent download failures from looping endlessly: terminal `aria2c` failures (HTTP 404/410, missing resource, disk/file/directory errors, and missing or unstartable `aria2c`) now fail the job immediately, while retryable failures use exponential backoff and a configurable retry limit (`ARIA2_MAX_RETRIES`, `ARIA2_RETRY_BACKOFF_MS`, `ARIA2_RETRY_MAX_BACKOFF_MS`).
+
 ## 1.4.8 - 2026-12-29
 
 ### Fixed

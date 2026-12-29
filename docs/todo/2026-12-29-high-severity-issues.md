@@ -52,7 +52,7 @@
     - Add `queue.shutdown()` to terminate `this.active.child` (`SIGTERM` with fallback `SIGKILL` timeout) and mark interrupted work cleanly.
     - Wire `queue.shutdown()`, `server.close()`, and `db.close()` into Electron's `before-quit` and Node's `SIGINT`/`SIGTERM` handlers so `aria2c` is never orphaned.
 
-- [ ] **[High] Stop unthrottled infinite retry loops on persistent non-auth download failures** *(Review 2.3)*
+- [x] **[High] Stop unthrottled infinite retry loops on persistent non-auth download failures** *(Review 2.3)*
   - **Files:** `queue.js:250-265`, `aria2.js:70-99`
   - **Tasks:**
     - Classify terminal `aria2c` exit codes and errors (e.g., HTTP 404/410, exit code 3 not found, exit code 9 out of disk space, exit codes 16/18 file/dir errors, `childError: true`) as non-retryable.

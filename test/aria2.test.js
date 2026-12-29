@@ -4,7 +4,13 @@ const path = require('path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildAria2Args, buildAria2Input, isHuggingFaceHttpsUrl, runAria2 } = require('../aria2');
+const {
+  buildAria2Args,
+  buildAria2Input,
+  isHuggingFaceHttpsUrl,
+  runAria2,
+  classifyDownloadFailure
+} = require('../aria2');
 
 const file = {
   url: 'https://example.com/model.gguf',
@@ -146,6 +152,39 @@ test('aria2 stdin input restricts the auth header to Hugging Face HTTPS hosts', 
 test('aria2 stdin input omits the auth header when no token is configured', () => {
   const input = buildAria2Input(file, '');
   assert.equal(input, `${file.url}\n  out=${file.output_name}\n`);
+});
+
+test('aria2 classifies HTTP 404 and 410 as non-retryable', () => {
+  for (const status of [404, 410]) {
+    const result = classifyDownloadFailure(`HTTP ${status} error`, file);
+    assert.equal(result.nonRetryable, true, String(status));
+    assert.equal(result.httpStatus, status);
+  }
+});
+
+test('aria2 classifies terminal exit codes as non-retryable', () => {
+  for (const code of [3, 9, 16, 18, 24, 28]) {
+    const result = classifyDownloadFailure('aria2c failed', file, { code });
+    assert.equal(result.nonRetryable, true, String(code));
+    assert.match(result.error, new RegExp(`aria2c exit code ${code}`));
+  }
+});
+
+test('aria2 classifies child process errors as non-retryable', () => {
+  const result = classifyDownloadFailure('spawn aria2c ENOENT', file, { childError: true });
+  assert.equal(result.nonRetryable, true);
+});
+
+test('aria2 keeps transient failures retryable', () => {
+  const cases = [
+    ['HTTP 500 internal error', 22],
+    ['timeout', 2],
+    ['network problem', 6]
+  ];
+  for (const [message, code] of cases) {
+    const result = classifyDownloadFailure(message, file, { code });
+    assert.equal(result.nonRetryable, false, message);
+  }
 });
 
 test('aria2 stdin input rejects newlines in fields', () => {

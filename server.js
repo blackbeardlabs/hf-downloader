@@ -561,6 +561,13 @@ function createApp(queue, options = {}) {
   return app;
 }
 
+function envNumber(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : fallback;
+}
+
 function startServer(options = {}) {
   resetInterruptedWork();
 
@@ -569,6 +576,9 @@ function startServer(options = {}) {
     lowestSpeedLimit: process.env.LOWEST_SPEED_LIMIT || '50K',
     timeout: Number(process.env.ARIA2_TIMEOUT || 60),
     retryWait: Number(process.env.ARIA2_RETRY_WAIT || 10),
+    maxRetries: envNumber('ARIA2_MAX_RETRIES', 5),
+    retryBackoffMs: envNumber('ARIA2_RETRY_BACKOFF_MS', 5000),
+    retryMaxBackoffMs: envNumber('ARIA2_RETRY_MAX_BACKOFF_MS', 60000),
     getPolicy: getDownloadPolicy
   });
 

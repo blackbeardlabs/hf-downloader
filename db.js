@@ -199,7 +199,10 @@ function updateFile(id, fields) {
 function markQueuedFiles(jobId) {
   db.prepare(`
     UPDATE files
-    SET status = 'queued', last_error = NULL, updated_at = ?
+    SET status = 'queued',
+        last_error = NULL,
+        attempts = CASE WHEN status = 'failed' THEN 0 ELSE attempts END,
+        updated_at = ?
     WHERE job_id = ? AND status IN ('paused', 'failed')
   `).run(now(), jobId);
 }

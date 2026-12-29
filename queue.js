@@ -29,6 +29,19 @@ function resolveReportedFileSize(existingSize, reportedSize) {
   return null;
 }
 
+function nonNegativeNumber(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : fallback;
+}
+
+function retryDelayForAttempt(attempt, options = {}) {
+  const baseMs = nonNegativeNumber(options.retryBackoffMs, 5000);
+  const maxMs = Math.max(nonNegativeNumber(options.retryMaxBackoffMs, 60000), baseMs);
+  const exponent = Math.max(0, Number(attempt) - 1);
+  return Math.min(baseMs * (2 ** exponent), maxMs);
+}
+
 class DownloadQueue {
   constructor(options) {
     this.options = options;
@@ -36,6 +49,13 @@ class DownloadQueue {
     this.preferredJobId = null;
     this.shuttingDown = false;
     this.shutdownPromise = null;
+    this.maxRetries = Math.floor(nonNegativeNumber(options.maxRetries, 5));
+    this.retryBackoffMs = nonNegativeNumber(options.retryBackoffMs, 5000);
+    this.retryMaxBackoffMs = Math.max(
+      nonNegativeNumber(options.retryMaxBackoffMs, 60000),
+      this.retryBackoffMs
+    );
+    this.retryTimer = null;
     this.monitor = new DownloadPolicyMonitor();
     this.progress = {
       jobId: null,
@@ -129,10 +149,22 @@ class DownloadQueue {
     return false;
   }
 
+  scheduleRetry(delayMs) {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.pump();
+    }, delayMs);
+  }
+
   shutdown(graceMs = 5000) {
     if (this.shutdownPromise) return this.shutdownPromise;
     this.shuttingDown = true;
     this.preferredJobId = null;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
 
     const active = this.active;
     if (!active) {
@@ -317,12 +349,25 @@ class DownloadQueue {
         const diskSize = finalFileSize(latestFile);
         const size = diskSize || latestFile.size || latestFile.downloaded || file.size || file.downloaded || null;
         updateFile(file.id, { status: 'completed', size, downloaded: size, last_error: null });
-      } else if (result.nonRetryable) {
+      } else if (result.nonRetryable || result.childError) {
         this.monitor.stop();
         updateFile(file.id, { status: 'failed', last_error: result.error || 'Download failed' });
         updateJob(job.id, { status: 'failed', error: result.error || 'Download failed' });
       } else {
-        updateFile(file.id, { status: 'queued', last_error: result.error || 'Download failed' });
+        const failedAttempt = Number(file.attempts || 0) + 1;
+        const baseError = result.error || 'Download failed';
+        if (failedAttempt > this.maxRetries) {
+          const error = `${baseError}\n\nDownload failed after ${failedAttempt} attempt${failedAttempt === 1 ? '' : 's'} (retry limit: ${this.maxRetries}).`;
+          this.monitor.stop();
+          updateFile(file.id, { status: 'failed', last_error: error });
+          updateJob(job.id, { status: 'failed', error });
+        } else {
+          this.monitor.stop();
+          updateFile(file.id, { status: 'queued', last_error: baseError });
+          this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+          this.scheduleRetry(retryDelayForAttempt(failedAttempt, this));
+          return;
+        }
       }
 
       this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
@@ -341,5 +386,6 @@ class DownloadQueue {
 
 module.exports = {
   DownloadQueue,
-  resolveReportedFileSize
+  resolveReportedFileSize,
+  retryDelayForAttempt
 };
