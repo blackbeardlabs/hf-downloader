@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.18 - 2026-12-29
+
+### Fixed
+
+- Preserved manually ignored models across model rescans instead of resetting the ignore flag during indexing.
+
 ## 1.4.17 - 2026-12-29
 
 ### Fixed

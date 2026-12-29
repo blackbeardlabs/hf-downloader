@@ -37,7 +37,7 @@
     - Replace `stdout += text.slice(-4000)` and the stderr equivalent with total-length caps such as `(stdout + text).slice(-4000)` and `(stderr + masked).slice(-4000)`.
     - Add a test verifying long-running output cannot grow the buffers beyond the cap.
 
-- [ ] **[Medium] Preserve user-ignored models across rescans** *(Review 2.8)*
+- [x] **[Medium] Preserve user-ignored models across rescans** *(Review 2.8)*
   - **Files:** `db.js`, `modelIndexer.js`
   - **Tasks:**
     - Stop overwriting manual ignore choices during `upsertModel()`; separate auto-ignored and user-ignored state or preserve the existing flag with a conditional update (`CASE WHEN excluded.ignored = 1 THEN 1 ELSE model_index.ignored END`).

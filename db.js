@@ -358,7 +358,7 @@ function upsertModel(model) {
       modified_at = excluded.modified_at,
       metadata_json = excluded.metadata_json,
       scanned_at = excluded.scanned_at,
-      ignored = excluded.ignored
+      ignored = CASE WHEN excluded.ignored = 1 THEN 1 ELSE model_index.ignored END
   `).run(
     model.rootDir,
     model.path,
