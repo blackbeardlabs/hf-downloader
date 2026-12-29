@@ -204,7 +204,7 @@ If the server restarts while a job is running, active files are moved back to `q
 
 ## Job Detail
 
-Click a job name to open its detail panel. It lists every file in the job with status (`queued`, `downloading`, `paused`, `completed`), size, downloaded bytes, and live speed for the active file. The active job's speed is also shown in the jobs table.
+Click a job name to open its detail panel. It lists every file in the job with status (`queued`, `downloading`, `paused`, `completed`), size, downloaded bytes, and live speed for the active file. Active file rows show the current `aria2c` phase (`connecting`, `allocating`, `downloading`, or `retrying`), and clicking a file's last error opens the full copyable message. The active job's speed is also shown in the jobs table.
 
 ## Speed and Auto Restart
 

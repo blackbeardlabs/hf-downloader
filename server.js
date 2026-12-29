@@ -207,7 +207,8 @@ function publicFile(file, queue) {
     remaining_bytes: remaining,
     progress_percent: progress,
     eta_seconds: remaining === null ? null : etaSeconds(remaining, speedBps),
-    speed_bps: speedBps
+    speed_bps: speedBps,
+    phase: queue.phaseForFile(file.id)
   };
 }
 

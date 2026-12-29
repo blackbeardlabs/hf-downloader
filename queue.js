@@ -113,6 +113,20 @@ class DownloadQueue {
     return 0;
   }
 
+  phaseForJob(id) {
+    for (const queue of this.hosts.values()) {
+      if (queue.progress?.jobId === Number(id)) return queue.phase();
+    }
+    return null;
+  }
+
+  phaseForFile(id) {
+    for (const queue of this.hosts.values()) {
+      if (queue.progress?.fileId === Number(id)) return queue.phase();
+    }
+    return null;
+  }
+
   restartActiveForSpeedLimit() {
     let restarted = false;
     for (const queue of this.hosts.values()) {
@@ -236,6 +250,11 @@ class HostQueue {
     return this.progress.speedBps || 0;
   }
 
+  phase() {
+    if (!this.progress || this.active?.reason) return null;
+    return this.progress.phase || null;
+  }
+
   restartActiveForSpeedLimit() {
     if (!this.active?.child || this.active.reason) return false;
     const previousReason = this.active.reason;
@@ -332,6 +351,14 @@ class HostQueue {
     });
 
     this.monitor.start(job.id, file.id);
+    this.progress = {
+      jobId: job.id,
+      fileId: file.id,
+      speedBps: 0,
+      percent: null,
+      phase: 'connecting',
+      updatedAt: Date.now()
+    };
 
     const policy = this.options.getPolicy();
     let knownSize = file.size;
@@ -346,6 +373,7 @@ class HostQueue {
           fileId: file.id,
           speedBps: Number.isFinite(progress.speedBps) ? progress.speedBps : this.progress?.speedBps || 0,
           percent: progress.percent ?? this.progress?.percent,
+          phase: progress.phase ?? this.progress?.phase ?? 'connecting',
           updatedAt: Date.now()
         };
         const updates = {};

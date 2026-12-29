@@ -44,9 +44,13 @@ const confirmModalEl = document.querySelector('#confirm-modal');
 const confirmTitleEl = document.querySelector('#confirm-title');
 const confirmMessageEl = document.querySelector('#confirm-message');
 const confirmOkBtn = document.querySelector('#confirm-ok-btn');
+const errorModalEl = document.querySelector('#error-modal');
+const errorTitleEl = document.querySelector('#error-title');
+const errorDetailTextEl = document.querySelector('#error-detail-text');
 
 let selectedJobId = Number(localStorage.getItem('selectedJobId')) || null;
 let currentJobs = [];
+let currentFiles = [];
 let confirmResolver = null;
 let hfPreviewFiles = [];
 let settingsDefaults = null;
@@ -618,18 +622,26 @@ function createFileRow() {
   return row;
 }
 
+function fileStatusLabel(file) {
+  return file.status === 'downloading' && file.phase ? file.phase : file.status;
+}
+
 function updateFileRow(row, file) {
   setCellHtml(row.querySelector('.cell-name'), truncateText(file.relative_path));
   setCellHtml(
     row.querySelector('.cell-status'),
-    `<span class="status ${escapeHtml(file.status)}">${escapeHtml(file.status)}</span>`
+    `<span class="status ${escapeHtml(file.status)}">${escapeHtml(fileStatusLabel(file))}</span>`
   );
   setCellHtml(row.querySelector('.cell-progress'), progressBar(file.progress_percent));
   setCellText(row.querySelector('.cell-bytes'), downloadedLabel(file));
   setCellText(row.querySelector('.cell-speed'), speed(file.speed_bps));
   setCellText(row.querySelector('.cell-eta'), eta(file.eta_seconds));
   setCellText(row.querySelector('.cell-attempts'), String(file.attempts));
-  setCellHtml(row.querySelector('.cell-error'), truncateText(file.last_error || ''));
+  const error = file.last_error || '';
+  const errorHtml = error
+    ? `<button class="link truncate error-link" data-action="show-error" data-id="${file.id}" type="button" title="${escapeHtml(error)}">${escapeHtml(error)}</button>`
+    : '';
+  setCellHtml(row.querySelector('.cell-error'), errorHtml);
 }
 
 function renderFiles(files) {
@@ -964,6 +976,29 @@ function closeReadme() {
   readmeModalEl.classList.add('hidden');
 }
 
+function closeErrorDetail() {
+  errorModalEl.classList.add('hidden');
+}
+
+function showErrorDetail(file) {
+  if (!errorModalEl || !file?.last_error) return;
+  errorTitleEl.textContent = file.relative_path ? `Error details: ${file.relative_path}` : 'Error details';
+  errorDetailTextEl.textContent = file.last_error;
+  errorModalEl.classList.remove('hidden');
+  errorModalEl.querySelector('[data-action="copy-error"]')?.focus();
+}
+
+async function copyErrorDetail() {
+  const text = errorDetailTextEl.textContent || '';
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard is not available');
+    await navigator.clipboard.writeText(text);
+    showMessage('Error copied', 'ok');
+  } catch (error) {
+    showMessage(error.message, 'error');
+  }
+}
+
 async function pickDirectory({ title, defaultPath } = {}) {
   const result = await api('/api/system/pick-directory', {
     method: 'POST',
@@ -1269,11 +1304,15 @@ async function refreshData() {
       localStorage.removeItem('selectedJobId');
       selectedJobEl.textContent = 'Select a job';
       filesEl.innerHTML = '';
+      currentFiles = [];
       return;
     }
     selectedJobEl.textContent = selected ? `${selected.name}${jobHostLabel(selected)} (${selected.status})` : 'Select a job';
     const { files } = await api(`/api/jobs/${selectedJobId}/files`);
+    currentFiles = files;
     renderFiles(files);
+  } else {
+    currentFiles = [];
   }
 }
 
@@ -1480,6 +1519,22 @@ document.addEventListener('click', async (event) => {
 
   if (action === 'confirm-ok' || action === 'close-confirm') {
     resolveConfirmation(action === 'confirm-ok');
+    return;
+  }
+
+  if (action === 'show-error') {
+    const file = currentFiles.find((item) => item.id === id);
+    if (file) showErrorDetail(file);
+    return;
+  }
+
+  if (action === 'close-error') {
+    closeErrorDetail();
+    return;
+  }
+
+  if (action === 'copy-error') {
+    await copyErrorDetail();
     return;
   }
 
@@ -1779,6 +1834,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (!confirmModalEl.classList.contains('hidden')) {
     resolveConfirmation(false);
+    return;
+  }
+  if (!errorModalEl.classList.contains('hidden')) {
+    closeErrorDetail();
     return;
   }
   if (!readmeModalEl.classList.contains('hidden')) {

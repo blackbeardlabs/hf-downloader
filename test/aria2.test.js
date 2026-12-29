@@ -11,6 +11,7 @@ const {
   runAria2,
   classifyDownloadFailure,
   parseAria2Progress,
+  parseAria2Phase,
   appendToOutputBuffer
 } = require('../aria2');
 
@@ -191,6 +192,14 @@ test('aria2 output buffers keep only the capped tail across many chunks', () => 
   assert.equal(buffer.length, 4000);
   assert.equal(buffer.endsWith('chunk-499:' + 'x'.repeat(50) + '\n'), true);
   assert.equal(appendToOutputBuffer('abcdef', 'ghij', 5), 'fghij');
+});
+
+test('aria2 parses transfer phases from output', () => {
+  assert.equal(parseAria2Phase('[NOTICE] Allocating disk space.\n'), 'allocating');
+  assert.equal(parseAria2Phase('[NOTICE] Connecting to server\n'), 'connecting');
+  assert.equal(parseAria2Phase('[ERROR] CUID#1 - Download aborted. Retrying...\n'), 'retrying');
+  assert.equal(parseAria2Phase('[#1] 5% [5MiB/100MiB(5%) CN:1 DL:1MiB/s ETA:00:10\n'), 'downloading');
+  assert.equal(parseAria2Phase('[NOTICE] Downloading 1 item(s)\n'), null);
 });
 
 test('aria2 parses a stalled DL:0B progress line as zero speed', () => {

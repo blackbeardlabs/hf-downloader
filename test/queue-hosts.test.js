@@ -97,6 +97,27 @@ test('speed change restarts all hosts and shutdown waits for both', async (t) =>
   assert.equal(getJob(b).status, 'paused');
 });
 
+test('reports aria2 sub-status phases while a file is active', async (t) => {
+  const { queue, runs } = setup(t);
+  const a = job();
+  queue.startJob(a);
+  assert.equal(runs.length, 1);
+  const fileId = runs[0].file.id;
+
+  assert.equal(queue.phaseForFile(fileId), 'connecting');
+  assert.equal(queue.phaseForJob(a), 'connecting');
+  runs[0].progress({ phase: 'allocating', speedBps: 0 });
+  assert.equal(queue.phaseForFile(fileId), 'allocating');
+  runs[0].progress({ phase: 'downloading', speedBps: 10 });
+  assert.equal(queue.phaseForJob(a), 'downloading');
+  runs[0].progress({ phase: 'retrying' });
+  assert.equal(queue.phaseForFile(fileId), 'retrying');
+
+  runs[0].finish({ ok: false, error: 'network' });
+  await tick();
+  assert.equal(queue.phaseForFile(fileId), null);
+});
+
 test('retry backoff remains independent across hosts', async (t) => {
   const { queue, runs } = setup(t, { retryBackoffMs: 20 });
   const a = job();

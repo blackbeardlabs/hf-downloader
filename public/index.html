@@ -350,6 +350,19 @@
       </div>
     </div>
 
+    <div id="error-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="error-title">
+      <div class="modal-panel error-modal-panel">
+        <div class="modal-head">
+          <h2 id="error-title">Error details</h2>
+        </div>
+        <pre id="error-detail-text" class="error-detail-text"></pre>
+        <div class="modal-actions">
+          <button type="button" data-action="copy-error">Copy</button>
+          <button type="button" data-action="close-error">Close</button>
+        </div>
+      </div>
+    </div>
+
     <script src="/vendor/marked/marked.umd.js"></script>
     <script src="/vendor/dompurify/purify.min.js"></script>
     <script src="/app.js"></script>

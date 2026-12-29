@@ -57,6 +57,25 @@ function parseAria2Progress(text) {
   return Object.keys(progress).length ? progress : null;
 }
 
+function parseAria2Phase(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  let phase = null;
+  for (const line of lines) {
+    const lower = line.toLowerCase();
+    if (!lower.trim()) continue;
+    if (/\ballocat(?:ed|e|ing|ion)\b/.test(lower)) {
+      phase = 'allocating';
+    } else if (/\bretry(?:ing)?\b|\brestarting download\b|\bdownload aborted\b/.test(lower)) {
+      phase = 'retrying';
+    } else if (/\bconnecting\b|\btls handshake\b|\bresolving host\b|\bname resolution\b/.test(lower)) {
+      phase = 'connecting';
+    } else if (line.includes('[#') || /(?:^|\s)dl:/i.test(line)) {
+      phase = 'downloading';
+    }
+  }
+  return phase;
+}
+
 function httpStatusFromMessage(message) {
   const text = String(message || '');
   const patterns = [
@@ -268,14 +287,20 @@ function runTransfer(file, options, remote) {
   child.stdout.on('data', (chunk) => {
     const text = maskToken(chunk.toString(), token);
     const progress = parseAria2Progress(text);
-    if (progress && typeof options.onProgress === 'function') {
-      options.onProgress(progress);
+    const phase = parseAria2Phase(text);
+    if ((progress || phase) && typeof options.onProgress === 'function') {
+      options.onProgress({ ...(progress || {}), ...(phase ? { phase } : {}) });
     }
     stdout = appendToOutputBuffer(stdout, text);
   });
 
   child.stderr.on('data', (chunk) => {
-    stderr = appendToOutputBuffer(stderr, maskToken(chunk.toString(), token));
+    const text = maskToken(chunk.toString(), token);
+    const phase = parseAria2Phase(text);
+    if (phase && typeof options.onProgress === 'function') {
+      options.onProgress({ phase });
+    }
+    stderr = appendToOutputBuffer(stderr, text);
   });
 
   const promise = new Promise((resolve) => {
@@ -315,5 +340,6 @@ module.exports = {
   maskToken,
   appendToOutputBuffer,
   parseAria2Progress,
+  parseAria2Phase,
   classifyDownloadFailure
 };

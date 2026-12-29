@@ -336,6 +336,30 @@ button:disabled {
   padding: 16px;
 }
 
+.error-modal-panel {
+  width: min(720px, 100%);
+}
+
+.error-detail-text {
+  background: #f8f9fa;
+  border-bottom: 1px solid #e7eaee;
+  border-top: 1px solid #e7eaee;
+  color: #202124;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  max-height: min(50vh, 420px);
+  overflow: auto;
+  padding: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.error .error-link {
+  color: inherit;
+}
+
 .modal-resizer {
   bottom: 0;
   cursor: nwse-resize;

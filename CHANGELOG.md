@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.0 - 2026-12-30
+
+### Added
+
+- Active file rows now show the current `aria2c` phase (`connecting`, `allocating`, `downloading`, or `retrying`), and clicking a file's last error opens a readable, copyable error-details modal.
+
 ## 1.7.0 - 2026-12-29
 
 ### Added

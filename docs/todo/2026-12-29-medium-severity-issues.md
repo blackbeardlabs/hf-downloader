@@ -119,7 +119,7 @@
     - Expose an Electron-backed directory picker endpoint (for example `/api/system/pick-directory` via `dialog.showOpenDialog({ properties: ['openDirectory'] })`) with Browse buttons next to folder inputs.
     - Add an "Open folder" action using `shell.showItemInFolder` / `shell.openPath` for completed jobs and indexed models.
 
-- [ ] **[Medium] Expose `aria2c` phases and full error details** *(Review 4.4)*
+- [x] **[Medium] Expose `aria2c` phases and full error details** *(Review 4.4)*
   - **Files:** `aria2.js`, `queue.js`, `server.js`, `public/app.js`
   - **Tasks:**
     - Parse and expose sub-statuses such as `connecting`, `downloading`, `retrying`, and `allocating` from `aria2c` output instead of showing only `downloading`.
