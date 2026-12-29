@@ -81,7 +81,7 @@
     - Cache `checkAria2()` result in `system.js` and refresh only on startup, after `installAria2()`, or on explicit refresh (`/api/system/aria2?refresh=1`).
     - Stop polling `/api/health` on every 2-second UI tick (or make `/api/health` purely in-memory).
 
-- [ ] **[High] Eliminate N+1 DB queries and per-poll synchronous `fs.statSync` calls in `GET /api/jobs`** *(Review 3.2)*
+- [x] **[High] Eliminate N+1 DB queries and per-poll synchronous `fs.statSync` calls in `GET /api/jobs`** *(Review 3.2)*
   - **Files:** `server.js:68-120`, `server.js:338-340`, `db.js:80-99`
   - **Tasks:**
     - Repair legacy corrupted completed file sizes once at startup (or on file completion) instead of calling `fs.statSync()` on every completed file on every 2-second poll.

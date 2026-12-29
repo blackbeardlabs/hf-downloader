@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.13 - 2026-12-29
+
+### Fixed
+
+- Repaired legacy corrupted completed file sizes once at server startup and switched job summaries to the existing SQL aggregate columns, removing the per-poll `listFiles` N+1 queries and synchronous `fs.statSync` calls from `GET /api/jobs`, job details, and the selected job's file list.
+
 ## 1.4.12 - 2026-12-29
 
 ### Fixed

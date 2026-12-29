@@ -96,6 +96,40 @@ function resetInterruptedWork() {
   `).run(stamp);
 }
 
+function repairLegacyCompletedFileSizes() {
+  const rows = db.prepare(`
+    SELECT id, output_dir, output_name, size
+    FROM files
+    WHERE status = 'completed' AND size > 0 AND size <= 1024
+  `).all();
+  if (!rows.length) return 0;
+
+  const update = db.prepare(`
+    UPDATE files
+    SET size = ?, downloaded = ?, updated_at = ?
+    WHERE id = ?
+  `);
+  const stamp = now();
+  let repaired = 0;
+  const apply = db.transaction((items) => {
+    for (const row of items) {
+      let diskSize = null;
+      try {
+        const stat = fs.statSync(path.join(row.output_dir, row.output_name));
+        if (stat.isFile() && stat.size > row.size) {
+          diskSize = stat.size;
+        }
+      } catch {}
+      if (diskSize !== null) {
+        update.run(diskSize, diskSize, stamp, row.id);
+        repaired += 1;
+      }
+    }
+  });
+  apply(rows);
+  return repaired;
+}
+
 function createJob({ type, name, targetDir }) {
   const stamp = now();
   const info = db.prepare(`
@@ -337,6 +371,7 @@ module.exports = {
   db,
   now,
   resetInterruptedWork,
+  repairLegacyCompletedFileSizes,
   createJob,
   addFile,
   getJob,
