@@ -1,6 +1,6 @@
 {
   "name": "hf-downloader",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "description": "Local Hugging Face and URL download manager using aria2c",
   "author": "blackbeardlabs",
   "license": "MIT",
@@ -8,6 +8,7 @@
   "main": "electron/main.js",
   "scripts": {
     "test": "node --test test/*.test.js",
+    "test:rebuild": "npm rebuild better-sqlite3 && npm test",
     "start": "npm run rebuild:node && node server.js",
     "rebuild:node": "npm rebuild better-sqlite3",
     "electron": "npm run electron:rebuild && electron .",

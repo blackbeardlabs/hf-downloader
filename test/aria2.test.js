@@ -202,6 +202,17 @@ test('aria2 parses transfer phases from output', () => {
   assert.equal(parseAria2Phase('[NOTICE] Downloading 1 item(s)\n'), null);
 });
 
+test('aria2 parses full progress lines and ignores timestamp-only lines', () => {
+  const progress = parseAria2Progress('[#1] 5% [5MiB/100MiB(5%) CN:1 DL:1MiB/s ETA:00:10\n');
+  assert.deepEqual(progress, {
+    speedBps: 1048576,
+    percent: 5,
+    downloaded: 5242880,
+    size: 104857600
+  });
+  assert.equal(parseAria2Progress('12/29 12:00:00 NOTICE no progress here'), null);
+});
+
 test('aria2 parses a stalled DL:0B progress line as zero speed', () => {
   const progress = parseAria2Progress('[#1] 10% [10MiB/100MiB(10%) CN:1 DL:0B ETA:10s');
   assert.equal(progress.speedBps, 0);

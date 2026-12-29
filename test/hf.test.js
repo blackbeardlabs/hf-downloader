@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { isValidRepoId, assertValidRepoId, fetchRepoFiles } = require('../hf');
+const { isValidRepoId, assertValidRepoId, fetchRepoFiles, shouldInclude } = require('../hf');
 
 test('validates Hugging Face repo IDs strictly', () => {
   const valid = [
@@ -32,6 +32,14 @@ test('validates Hugging Face repo IDs strictly', () => {
     assert.equal(isValidRepoId(repoId), false, repoId);
     assert.throws(() => assertValidRepoId(repoId), /owner\/repo-name/, repoId);
   }
+});
+
+test('shouldInclude matches globs against full paths and basenames', () => {
+  assert.equal(shouldInclude('model.gguf', ['*.gguf'], []), true);
+  assert.equal(shouldInclude('sub/model.gguf', ['*.gguf'], []), true);
+  assert.equal(shouldInclude('model.safetensors', ['*.gguf'], []), false);
+  assert.equal(shouldInclude('README.md', [], ['README.md']), false);
+  assert.equal(shouldInclude('config.json', ['*.json'], ['config.json']), false);
 });
 
 test('fetchRepoFiles rejects invalid repo IDs before making a request', async () => {

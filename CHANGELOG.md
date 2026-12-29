@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.4 - 2026-12-30
+
+### Changed
+
+- Added a GitHub Actions CI workflow template (`ci/templates/ci.yml`), an `npm run test:rebuild` helper for `better-sqlite3` Node/Electron ABI mismatches, and broader test coverage for download policy, paths, Hugging Face helpers, the model indexer, aria2 progress parsing, and remaining server API endpoints.
+
 ## 1.8.3 - 2026-12-30
 
 ### Changed

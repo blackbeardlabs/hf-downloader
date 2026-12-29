@@ -93,6 +93,22 @@ http://localhost:3021
 
 The server listens only on `127.0.0.1` and rejects requests with a non-local `Host` header or a cross-origin `Origin` header, so the API is not exposed to other devices on your network.
 
+## Tests
+
+Run the test suite:
+
+```bash
+npm test
+```
+
+`better-sqlite3` is native. If tests fail with `ERR_DLOPEN_FAILED` after an Electron build or Node.js runtime change, rebuild it for the active Node.js version and rerun:
+
+```bash
+npm run test:rebuild
+```
+
+A GitHub Actions CI workflow template is available at `ci/templates/ci.yml` to run this test command on pushes and pull requests; copy it into `.github/workflows/` when pushing with workflow permission.
+
 ## Environment
 
 Edit `.env`:

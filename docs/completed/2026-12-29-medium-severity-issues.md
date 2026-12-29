@@ -150,7 +150,7 @@
     - Map unexpected errors to `500`, upstream Hugging Face failures to `502` where appropriate, and missing system dependencies to `503`.
     - Add tests for the error-handler status mapping.
 
-- [ ] **[Medium] Close test coverage gaps and handle native ABI friction** *(Review 5.3)*
+- [x] **[Medium] Close test coverage gaps and handle native ABI friction** *(Review 5.3)*
   - **Files:** `test/`, `package.json`, `.github/workflows/`
   - **Tasks:**
     - Add unit and integration tests for the remaining uncovered modules: `paths.js`, `hf.js`, `policy.js`, `parseAria2Progress`, `modelIndexer.js` (GGUF/SafeTensors/Diffusers/sharding/ignore persistence), and remaining Express endpoints.

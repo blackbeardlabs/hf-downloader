@@ -8,11 +8,10 @@ function assertSafeTargetDir(input) {
   if (input.includes('\0')) {
     throw badRequest('targetDir contains invalid characters');
   }
-  const normalized = path.resolve(input);
-  if (!path.isAbsolute(normalized)) {
+  if (!path.isAbsolute(input)) {
     throw badRequest('targetDir must be an absolute path');
   }
-  return normalized;
+  return path.resolve(input);
 }
 
 function safeRelativePath(input) {
