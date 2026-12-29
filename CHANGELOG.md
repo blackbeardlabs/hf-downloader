@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.16 - 2026-12-29
+
+### Fixed
+
+- Fixed stalled `aria2c` downloads showing a stale phantom speed: a `DL:0B` progress update now replaces the previous non-zero speed with 0 B/s.
+
 ## 1.4.15 - 2026-12-29
 
 ### Fixed

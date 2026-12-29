@@ -9,7 +9,8 @@ const {
   buildAria2Input,
   isHuggingFaceHttpsUrl,
   runAria2,
-  classifyDownloadFailure
+  classifyDownloadFailure,
+  parseAria2Progress
 } = require('../aria2');
 
 const file = {
@@ -152,6 +153,12 @@ test('aria2 stdin input restricts the auth header to Hugging Face HTTPS hosts', 
 test('aria2 stdin input omits the auth header when no token is configured', () => {
   const input = buildAria2Input(file, '');
   assert.equal(input, `${file.url}\n  out=${file.output_name}\n`);
+});
+
+test('aria2 parses a stalled DL:0B progress line as zero speed', () => {
+  const progress = parseAria2Progress('[#1] 10% [10MiB/100MiB(10%) CN:1 DL:0B ETA:10s');
+  assert.equal(progress.speedBps, 0);
+  assert.equal(progress.percent, 10);
 });
 
 test('aria2 classifies HTTP 404 and 410 as non-retryable', () => {

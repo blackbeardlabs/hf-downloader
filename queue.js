@@ -259,7 +259,7 @@ class DownloadQueue {
         this.progress = {
           jobId: job.id,
           fileId: file.id,
-          speedBps: progress.speedBps || this.progress.speedBps || 0,
+          speedBps: Number.isFinite(progress.speedBps) ? progress.speedBps : this.progress.speedBps || 0,
           percent: progress.percent ?? this.progress.percent,
           updatedAt: Date.now()
         };

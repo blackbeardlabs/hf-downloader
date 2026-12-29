@@ -25,7 +25,7 @@
 
 ## Bugs & Reliability Issues
 
-- [ ] **[Medium] Fix stale phantom speed when `aria2c` reports `DL:0B`** *(Review 2.6)*
+- [x] **[Medium] Fix stale phantom speed when `aria2c` reports `DL:0B`** *(Review 2.6)*
   - **Files:** `queue.js`
   - **Tasks:**
     - Replace the truthy speed fallback with `Number.isFinite(progress.speedBps) ? progress.speedBps : this.progress.speedBps || 0` so `0 B/s` updates the displayed speed instead of refreshing the old value.
