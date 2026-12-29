@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.14 - 2026-12-29
+
+### Fixed
+
+- Encrypted the stored Hugging Face token with Electron `safeStorage` when available, automatically migrating legacy plaintext tokens, and restricted `app.db` plus its WAL/SHM files to owner-only `0600` permissions in standalone Node mode.
+
 ## 1.4.13 - 2026-12-29
 
 ### Fixed

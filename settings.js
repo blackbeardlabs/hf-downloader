@@ -112,33 +112,85 @@ function saveDownloadPolicy(policy) {
   return clean;
 }
 
-function getStoredHFToken() {
-  const stored = getSetting(HF_TOKEN_KEY);
-  if (stored && typeof stored.token === 'string' && stored.token.trim()) {
-    return stored.token.trim();
+function getSafeStorage() {
+  try {
+    const electron = require('electron');
+    if (electron && electron.safeStorage && typeof electron.safeStorage.isEncryptionAvailable === 'function') {
+      return electron.safeStorage;
+    }
+  } catch {}
+  return null;
+}
+
+function isTokenEncryptionAvailable(safeStorage) {
+  return Boolean(
+    safeStorage &&
+    typeof safeStorage.isEncryptionAvailable === 'function' &&
+    safeStorage.isEncryptionAvailable()
+  );
+}
+
+function encodeStoredToken(token, safeStorage = getSafeStorage()) {
+  if (isTokenEncryptionAvailable(safeStorage) && typeof safeStorage.encryptString === 'function') {
+    try {
+      const encrypted = safeStorage.encryptString(token);
+      if (encrypted && typeof encrypted.toString === 'function') {
+        return {
+          token: Buffer.from(encrypted).toString('base64'),
+          encrypted: true
+        };
+      }
+    } catch {}
   }
-  return '';
+  return { token };
 }
 
-function getHFToken() {
-  return getStoredHFToken() || process.env.HF_TOKEN || '';
+function decodeStoredToken(stored, safeStorage = getSafeStorage()) {
+  if (!stored || typeof stored.token !== 'string') return '';
+  if (!stored.encrypted) return stored.token.trim();
+  if (!isTokenEncryptionAvailable(safeStorage) || typeof safeStorage.decryptString !== 'function') return '';
+  try {
+    const decrypted = safeStorage.decryptString(Buffer.from(stored.token, 'base64'));
+    return typeof decrypted === 'string' ? decrypted.trim() : '';
+  } catch {
+    return '';
+  }
 }
 
-function getHFTokenStatus() {
-  const stored = getStoredHFToken();
+function getStoredHFToken(safeStorage = getSafeStorage()) {
+  const stored = getSetting(HF_TOKEN_KEY);
+  if (!stored || typeof stored.token !== 'string') return '';
+  if (!stored.encrypted) {
+    const token = stored.token.trim();
+    if (!token) return '';
+    const encrypted = encodeStoredToken(token, safeStorage);
+    if (encrypted.encrypted) {
+      setSetting(HF_TOKEN_KEY, encrypted);
+    }
+    return token;
+  }
+  return decodeStoredToken(stored, safeStorage);
+}
+
+function getHFToken(safeStorage = getSafeStorage()) {
+  return getStoredHFToken(safeStorage) || process.env.HF_TOKEN || '';
+}
+
+function getHFTokenStatus(safeStorage = getSafeStorage()) {
+  const stored = getStoredHFToken(safeStorage);
   if (stored) return { hasToken: true, source: 'stored' };
   if (process.env.HF_TOKEN) return { hasToken: true, source: 'env' };
   return { hasToken: false, source: 'none' };
 }
 
-function saveHFToken(token) {
+function saveHFToken(token, safeStorage = getSafeStorage()) {
   const clean = String(token || '').trim();
   if (!clean) {
     deleteSetting(HF_TOKEN_KEY);
-    return getHFTokenStatus();
+    return getHFTokenStatus(safeStorage);
   }
-  setSetting(HF_TOKEN_KEY, { token: clean });
-  return getHFTokenStatus();
+  setSetting(HF_TOKEN_KEY, encodeStoredToken(clean, safeStorage));
+  return getHFTokenStatus(safeStorage);
 }
 
 function clearHFToken() {

@@ -5,7 +5,23 @@ const Database = require('better-sqlite3');
 const dataDir = process.env.HF_DOWNLOADER_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 
-const db = new Database(path.join(dataDir, 'app.db'));
+const dbPath = path.join(dataDir, 'app.db');
+
+function tightenDatabasePermissions() {
+  for (const file of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+    try {
+      fs.chmodSync(file, 0o600);
+    } catch {}
+  }
+}
+
+try {
+  const handle = fs.openSync(dbPath, 'a', 0o600);
+  fs.closeSync(handle);
+} catch {}
+tightenDatabasePermissions();
+
+const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
@@ -72,6 +88,8 @@ try {
 } catch {
   // Column already exists
 }
+
+tightenDatabasePermissions();
 
 function now() {
   return new Date().toISOString();

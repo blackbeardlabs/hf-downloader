@@ -8,7 +8,7 @@
 
 ## Security & Privacy
 
-- [ ] **[Medium] Encrypt the Hugging Face token at rest and restrict database permissions** *(Review 1.5)*
+- [x] **[Medium] Encrypt the Hugging Face token at rest and restrict database permissions** *(Review 1.5)*
   - **Files:** `settings.js`, `db.js`, `electron/main.js`
   - **Tasks:**
     - In Electron mode, encrypt the stored token with `safeStorage.encryptString` / `decryptString` (macOS Keychain, Windows DPAPI, Linux libsecret), preserving the existing stored token via migration where possible.

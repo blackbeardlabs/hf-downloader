@@ -128,7 +128,7 @@ DOWNLOAD_ROOT=C:\Users\you\Downloads\hf-downloader
 
 For private or gated repos, enter the token in the `Hugging Face API Token` box on the dashboard and click `Save token`.
 
-The token is stored locally in the app SQLite database. The backend uses it for Hugging Face API calls and `aria2c` Authorization headers. The token value is never returned by API responses; the UI only receives whether a token exists.
+The token is stored locally in the app SQLite database. When running in the Electron desktop app, it is encrypted at rest with Electron `safeStorage` (OS keychain/credential store) when available; legacy plaintext tokens are migrated automatically. In standalone Node mode the token remains in SQLite, and `app.db` plus its WAL/SHM files are restricted to owner-only `0600` permissions. The backend uses it for Hugging Face API calls and `aria2c` Authorization headers. The token value is never returned by API responses; the UI only receives whether a token exists.
 
 For source-code development, `HF_TOKEN` in `.env` is still supported as a fallback, but release users should not need to edit `.env`.
 
