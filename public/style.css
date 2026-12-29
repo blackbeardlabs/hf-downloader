@@ -1030,3 +1030,19 @@ th {
     grid-template-columns: 1fr;
   }
 }
+
+#host-list .button-row {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+#host-list span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+#host-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

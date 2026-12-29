@@ -209,7 +209,10 @@ function buildAria2Input(file, token = '') {
 }
 
 function runAria2(file, options = {}) {
-  fs.mkdirSync(file.output_dir, { recursive: true });
+  return runTransfer(file, options);
+}
+
+function runTransfer(file, options, remote) {
   const tokenAllowed = isHuggingFaceHttpsUrl(file?.url);
   const token = tokenAllowed
     ? (typeof options.getToken === 'function' ? options.getToken() : options.token)
@@ -218,6 +221,7 @@ function runAria2(file, options = {}) {
   let args;
   let input;
   try {
+    if (!remote) fs.mkdirSync(file.output_dir, { recursive: true });
     args = buildAria2Args(file, options);
     input = buildAria2Input(file, token);
   } catch (error) {
@@ -227,7 +231,7 @@ function runAria2(file, options = {}) {
     };
   }
 
-  const binary = options.aria2Binary || getAria2Binary();
+  const binary = remote ? 'ssh' : options.aria2Binary || getAria2Binary();
   if (!binary) {
     return {
       child: null,
@@ -240,7 +244,7 @@ function runAria2(file, options = {}) {
     };
   }
 
-  const child = spawn(binary, args, {
+  const child = remote ? remote(args) : spawn(binary, args, {
     stdio: ['pipe', 'pipe', 'pipe']
   });
   child.stdin.on('error', () => {});
@@ -277,6 +281,10 @@ function runAria2(file, options = {}) {
         return;
       }
       const message = stderr || stdout || `aria2c exited with code ${code || 'none'} signal ${signal || 'none'}`;
+      if (remote && code === 255) {
+        resolve({ ok: false, code, error: `SSH connection failed: ${maskToken(message.trim(), token)}` });
+        return;
+      }
       const failure = classifyDownloadFailure(maskToken(message.trim(), token), file, { code, signal });
       resolve({ ok: false, ...failure, code, signal });
     });
@@ -287,6 +295,7 @@ function runAria2(file, options = {}) {
 
 module.exports = {
   runAria2,
+  runTransfer,
   buildAria2Args,
   buildAria2Input,
   isHuggingFaceHttpsUrl,

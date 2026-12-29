@@ -1,6 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 const {
+  db,
+  getHost,
+  getLocalHost,
   getJob,
   updateJob,
   updateFile,
@@ -10,6 +13,7 @@ const {
   listFiles,
   deleteJob
 } = require('./db');
+const { runRemoteAria2 } = require('./ssh');
 const { runAria2 } = require('./aria2');
 const { DownloadPolicyMonitor } = require('./policy');
 
@@ -45,6 +49,90 @@ function retryDelayForAttempt(attempt, options = {}) {
 class DownloadQueue {
   constructor(options) {
     this.options = options;
+    this.hosts = new Map();
+    this.localId = getLocalHost().id;
+    this.shuttingDown = false;
+  }
+
+  // Preserve the local queue's inspection API.
+  get active() {
+    return this.hosts.get(this.localId)?.active || null;
+  }
+
+  get retryTimer() {
+    return this.hosts.get(this.localId)?.retryTimer || null;
+  }
+
+  forHost(id) {
+    if (!this.hosts.has(id)) this.hosts.set(id, new HostQueue(id, this.options));
+    return this.hosts.get(id);
+  }
+
+  forJob(id) {
+    const job = getJob(id);
+    if (!job) throw new Error('job not found');
+    return this.forHost(job.host_id ?? this.localId);
+  }
+
+  startJob(id) {
+    if (this.shuttingDown) throw new Error('Server is shutting down');
+    this.forJob(id).startJob(id);
+  }
+
+  pauseJob(id) {
+    this.forJob(id).pauseJob(id);
+  }
+
+  cancelJob(id) {
+    this.forJob(id).cancelJob(id);
+  }
+
+  deleteJob(id) {
+    this.forJob(id).deleteJob(id);
+  }
+
+  pump() {
+    if (this.shuttingDown) return;
+    const hosts = db.prepare(`
+      SELECT DISTINCT COALESCE(host_id, ?) AS id FROM jobs WHERE status IN ('queued', 'running')
+    `).all(this.localId);
+    for (const host of hosts) this.forHost(host.id).pump();
+  }
+
+  speedForJob(id) {
+    for (const queue of this.hosts.values()) {
+      if (queue.progress?.jobId === Number(id)) return queue.speed();
+    }
+    return 0;
+  }
+
+  speedForFile(id) {
+    for (const queue of this.hosts.values()) {
+      if (queue.progress?.fileId === Number(id)) return queue.speed();
+    }
+    return 0;
+  }
+
+  restartActiveForSpeedLimit() {
+    let restarted = false;
+    for (const queue of this.hosts.values()) {
+      if (queue.restartActiveForSpeedLimit()) restarted = true;
+    }
+    return restarted;
+  }
+
+  shutdown(graceMs) {
+    this.shuttingDown = true;
+    this.shutdownPromise ??= Promise.all([...this.hosts.values()].map((queue) => queue.shutdown(graceMs)));
+    return this.shutdownPromise;
+  }
+}
+
+// Each host owns its transfer, policy history, priority and backoff.
+class HostQueue {
+  constructor(hostId, options) {
+    this.hostId = hostId;
+    this.options = options;
     this.active = null;
     this.preferredJobId = null;
     this.shuttingDown = false;
@@ -57,13 +145,14 @@ class DownloadQueue {
     );
     this.retryTimer = null;
     this.monitor = new DownloadPolicyMonitor();
-    this.progress = {
-      jobId: null,
-      fileId: null,
-      speedBps: 0,
-      percent: null,
-      updatedAt: 0
-    };
+    this.progress = null;
+  }
+
+  clearRetry(jobId) {
+    if (!this.retryTimer || this.preferredJobId !== Number(jobId)) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.preferredJobId = null;
   }
 
   startJob(jobId) {
@@ -72,8 +161,12 @@ class DownloadQueue {
     if (!job) throw new Error('job not found');
     if (job.status === 'cancelled') throw new Error('cancelled jobs cannot be started');
     if (this.shuttingDown) throw new Error('Server is shutting down');
+    if (this.retryTimer) {
+      if (this.preferredJobId !== nextJobId) updateJob(this.preferredJobId, { status: 'paused' });
+      this.clearRetry(this.preferredJobId);
+    }
     if (this.active && this.active.jobId === nextJobId) {
-      if (this.active.reason === 'paused' || this.active.reason === 'resume') {
+      if (['paused', 'resume', 'job_switch'].includes(this.active.reason)) {
         this.preferredJobId = nextJobId;
         this.active.reason = 'resume';
         updateJob(nextJobId, { status: 'queued', error: null });
@@ -85,10 +178,12 @@ class DownloadQueue {
 
     this.preferredJobId = nextJobId;
     if (this.active && this.active.jobId !== nextJobId) {
-      this.active.reason = 'job_switch';
-      updateFile(this.active.fileId, { status: 'paused' });
-      updateJob(this.active.jobId, { status: 'paused', error: null });
-      this.active.child?.kill('SIGTERM');
+      if (!['deleted', 'cancelled'].includes(this.active.reason)) {
+        this.active.reason = 'job_switch';
+        updateFile(this.active.fileId, { status: 'paused' });
+        updateJob(this.active.jobId, { status: 'paused', error: null });
+        this.active.child?.kill('SIGTERM');
+      }
     }
 
     markQueuedFiles(jobId);
@@ -99,6 +194,7 @@ class DownloadQueue {
   pauseJob(jobId) {
     const job = getJob(jobId);
     if (!job) throw new Error('job not found');
+    this.clearRetry(jobId);
     if (this.active && this.active.jobId === Number(jobId)) {
       this.active.reason = 'paused';
       this.active.child?.kill('SIGTERM');
@@ -114,6 +210,7 @@ class DownloadQueue {
   cancelJob(jobId) {
     const job = getJob(jobId);
     if (!job) throw new Error('job not found');
+    this.clearRetry(jobId);
     if (this.active && this.active.jobId === Number(jobId)) {
       this.active.reason = 'cancelled';
       updateFile(this.active.fileId, { status: 'paused' });
@@ -126,6 +223,7 @@ class DownloadQueue {
   deleteJob(jobId) {
     const job = getJob(jobId);
     if (!job) throw new Error('job not found');
+    this.clearRetry(jobId);
     if (this.active && this.active.jobId === Number(jobId)) {
       this.active.reason = 'deleted';
       this.active.child?.kill('SIGTERM');
@@ -134,20 +232,13 @@ class DownloadQueue {
     deleteJob(jobId);
   }
 
-  speedForJob(jobId) {
-    if (this.progress.jobId !== Number(jobId)) return 0;
-    if (Date.now() - this.progress.updatedAt > 5000) return 0;
-    return this.progress.speedBps || 0;
-  }
-
-  speedForFile(fileId) {
-    if (this.progress.fileId !== Number(fileId)) return 0;
-    if (Date.now() - this.progress.updatedAt > 5000) return 0;
+  speed() {
+    if (this.active?.reason || Date.now() - this.progress.updatedAt > 5000) return 0;
     return this.progress.speedBps || 0;
   }
 
   restartActiveForSpeedLimit() {
-    if (!this.active?.child) return false;
+    if (!this.active?.child || this.active.reason) return false;
     const previousReason = this.active.reason;
     this.active.reason = 'speed_limit_changed';
     if (this.active.child.kill('SIGTERM')) return true;
@@ -178,9 +269,9 @@ class DownloadQueue {
       return this.shutdownPromise;
     }
 
-    active.reason = 'shutdown';
+    if (!['deleted', 'cancelled'].includes(active.reason)) active.reason = 'shutdown';
     this.monitor.stop();
-    this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+    this.progress = null;
 
     const child = active.child;
     if (child && child.exitCode === null && child.signalCode === null) {
@@ -202,7 +293,7 @@ class DownloadQueue {
 
   pump() {
     if (this.shuttingDown) return;
-    if (this.active) return;
+    if (this.active || this.retryTimer) return;
 
     const job = this.findNextRunnableJob();
     if (!job) return;
@@ -219,28 +310,18 @@ class DownloadQueue {
   }
 
   findNextRunnableJob() {
-    const { db } = require('./db');
-    if (this.preferredJobId) {
-      const preferred = db.prepare(`
-        SELECT * FROM jobs
-        WHERE id = ? AND status IN ('queued', 'running')
-      `).get(this.preferredJobId);
-      if (preferred) {
-        this.preferredJobId = null;
-        return preferred;
-      }
-      this.preferredJobId = null;
-    }
-
-    return db.prepare(`
+    const job = db.prepare(`
       SELECT * FROM jobs
-      WHERE status IN ('queued', 'running')
-      ORDER BY id ASC
-      LIMIT 1
-    `).get();
+      WHERE (host_id = ? OR (host_id IS NULL AND ? = 'local'))
+        AND status IN ('queued', 'running')
+      ORDER BY id = ? DESC, id ASC LIMIT 1
+    `).get(this.hostId, getHost(this.hostId)?.kind ?? null, this.preferredJobId);
+    this.preferredJobId = null;
+    return job;
   }
 
   runFile(job, file) {
+    const host = getHost(this.hostId);
     updateJob(job.id, { status: 'running', error: null });
     updateFile(file.id, {
       status: 'downloading',
@@ -252,15 +333,16 @@ class DownloadQueue {
 
     const policy = this.options.getPolicy();
     let knownSize = file.size;
-    const { child, promise } = runAria2(file, {
+    const options = {
       ...this.options,
       maxDownloadSpeed: policy.maxDownloadSpeed,
       onProgress: (progress) => {
+        if (this.active?.reason || this.active?.fileId !== file.id) return;
         this.progress = {
           jobId: job.id,
           fileId: file.id,
-          speedBps: Number.isFinite(progress.speedBps) ? progress.speedBps : this.progress.speedBps || 0,
-          percent: progress.percent ?? this.progress.percent,
+          speedBps: Number.isFinite(progress.speedBps) ? progress.speedBps : this.progress?.speedBps || 0,
+          percent: progress.percent ?? this.progress?.percent,
           updatedAt: Date.now()
         };
         const updates = {};
@@ -280,95 +362,80 @@ class DownloadQueue {
           this.active.child?.kill('SIGTERM');
         }
       }
-    });
+    };
     const activeState = {
-      jobId: job.id,
-      fileId: file.id,
-      child,
-      reason: null,
-      killTimer: null,
-      done: null
+      jobId: job.id, fileId: file.id, reason: null
     };
     this.active = activeState;
-
-    activeState.done = promise.then((result) => {
+    let transfer;
+    try {
+      transfer = host.kind === 'ssh'
+        ? (options.runRemoteAria2 || runRemoteAria2)(host, file, options)
+        : (options.runAria2 || runAria2)(file, options);
+    } catch (error) {
+      transfer = { promise: Promise.reject(error) };
+    }
+    activeState.child = transfer.child;
+    activeState.done = transfer.promise.catch((error) => ({
+      ok: false, nonRetryable: true, error: error.message
+    })).then((result) => {
       const active = this.active;
       this.active = null;
-      if (active?.killTimer) clearTimeout(active.killTimer);
-      const latestFile = listFiles(job.id).find((item) => item.id === file.id) || file;
+      this.monitor.stop();
+      this.progress = null;
+      if (active.killTimer) clearTimeout(active.killTimer);
+      if (active.reason === 'deleted' || active.reason === 'cancelled') {
+        if (this.preferredJobId) setImmediate(() => this.pump());
+        return;
+      }
 
-      if (active && active.reason === 'shutdown') {
-        this.monitor.stop();
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+      if (active.reason === 'shutdown') {
         updateFile(file.id, { status: 'paused', last_error: null });
         updateJob(job.id, { status: 'paused', error: 'Server shut down while job was running' });
         return;
       }
 
-      if (active && active.reason === 'paused') {
-        this.monitor.stop();
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+      if (active.reason === 'paused') {
         updateFile(file.id, { status: 'paused' });
         updateJob(job.id, { status: 'paused', error: null });
         return;
       }
 
-      if (active && active.reason === 'resume') {
-        this.monitor.stop();
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+      if (active.reason === 'resume') {
         markQueuedFiles(job.id);
         updateJob(job.id, { status: 'queued', error: null });
         setImmediate(() => this.pump());
         return;
       }
 
-      if (active && active.reason === 'job_switch') {
-        this.monitor.stop();
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+      if (active.reason === 'job_switch') {
         updateFile(file.id, { status: 'paused' });
         updateJob(job.id, { status: 'paused', error: null });
         setImmediate(() => this.pump());
         return;
       }
 
-      if (active && active.reason === 'cancelled') {
-        this.monitor.stop();
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
-        updateJob(job.id, { status: 'cancelled', error: null });
-        return;
-      }
-
-      if (active && active.reason === 'deleted') {
-        this.monitor.stop();
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
-        return;
-      }
-
-      if (active && active.reason === 'auto_restart') {
+      if (active.reason === 'auto_restart') {
         this.preferredJobId = job.id;
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
         updateFile(file.id, { status: 'queued', last_error: active.restartMessage || 'Auto restart' });
         setImmediate(() => this.pump());
         return;
       }
 
-      if (active && active.reason === 'speed_limit_changed') {
-        this.monitor.stop();
+      if (active.reason === 'speed_limit_changed') {
         this.preferredJobId = job.id;
-        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
         updateFile(file.id, { status: 'queued', last_error: null });
         setImmediate(() => this.pump());
         return;
       }
 
       if (result.ok) {
-        this.monitor.stop();
-        const diskSize = finalFileSize(latestFile);
+        const latestFile = listFiles(job.id).find((item) => item.id === file.id) || file;
+        const diskSize = host.kind === 'local' ? finalFileSize(latestFile) : null;
         const size = diskSize || latestFile.size || latestFile.downloaded || file.size || file.downloaded || null;
         updateFile(file.id, { status: 'completed', size, downloaded: size, last_error: null });
         this.preferredJobId = job.id;
       } else if (result.nonRetryable || result.childError) {
-        this.monitor.stop();
         updateFile(file.id, { status: 'failed', last_error: result.error || 'Download failed' });
         updateJob(job.id, { status: 'failed', error: result.error || 'Download failed' });
       } else {
@@ -376,28 +443,16 @@ class DownloadQueue {
         const baseError = result.error || 'Download failed';
         if (failedAttempt > this.maxRetries) {
           const error = `${baseError}\n\nDownload failed after ${failedAttempt} attempt${failedAttempt === 1 ? '' : 's'} (retry limit: ${this.maxRetries}).`;
-          this.monitor.stop();
           updateFile(file.id, { status: 'failed', last_error: error });
           updateJob(job.id, { status: 'failed', error });
         } else {
-          this.monitor.stop();
           updateFile(file.id, { status: 'queued', last_error: baseError });
-          this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
           this.preferredJobId = job.id;
           this.scheduleRetry(retryDelayForAttempt(failedAttempt, this));
           return;
         }
       }
 
-      this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
-      setImmediate(() => this.pump());
-    }).catch((error) => {
-      const active = this.active;
-      this.active = null;
-      if (active?.killTimer) clearTimeout(active.killTimer);
-      this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
-      updateFile(file.id, { status: 'queued', last_error: error.message });
-      this.preferredJobId = job.id;
       setImmediate(() => this.pump());
     });
   }

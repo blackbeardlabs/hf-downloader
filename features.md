@@ -1,12 +1,12 @@
 # Features
 
-HF Downloader is a local download manager for Hugging Face repositories and any other files. It runs entirely on your machine — no account, no cloud, no telemetry.
+HF Downloader is a local download manager for Hugging Face repositories and any other files. The dashboard runs on your machine — no account, no cloud, no telemetry.
 
 ## Download from Hugging Face
 
 - Download models, datasets, and spaces by repo ID.
 - Choose a revision (branch or commit).
-- Pick a destination folder on your computer.
+- Pick a destination folder on the selected host.
 - Filter files with `include` and `exclude` patterns (for example `*.safetensors, *.json`).
 - Preview the file list before downloading and select exactly the files you want.
 - Use the preview to select all, select only the visible (filtered) files, or uncheck items.
@@ -18,6 +18,8 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 
 ## Download control
 
+- Configure and test remote SSH hosts for Hugging Face and URL downloads.
+- Run downloads in parallel across hosts, with one active download per host.
 - Start, pause, resume, cancel, and delete jobs.
 - Resume continues from partial files — no re-downloading what you already have.
 - If the app closes mid-download, your job stays paused and ready to resume.
@@ -25,7 +27,7 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 ## Live progress
 
 - See downloaded bytes, total size, percentage, and current speed for the active file.
-- The jobs table shows the speed of the active download.
+- The jobs table shows each active download’s speed and remote host.
 - A job detail view lists every file with its status, size, and downloaded amount.
 
 ## Smart auto-restart
@@ -37,7 +39,7 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 
 ## Private by design
 
-- Your Hugging Face token is stored only on your machine.
+- Your Hugging Face token is stored locally. Trusted remote hosts receive it over SSH stdin for Hugging Face downloads.
 - The token is never sent back to the browser or shown again after saving.
 - No accounts, no sync, no cloud services, no tracking.
 

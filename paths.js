@@ -26,10 +26,14 @@ function safeRelativePath(input) {
   return normalized;
 }
 
-function splitOutput(targetDir, relativePath) {
+function splitOutput(targetDir, relativePath, remote = false) {
   const safeRel = safeRelativePath(relativePath);
   const outputName = path.posix.basename(safeRel);
   const relDir = path.posix.dirname(safeRel);
+  if (remote) {
+    const outputDir = relDir === '.' ? targetDir : path.posix.join(targetDir, relDir);
+    return { relativePath: safeRel, outputDir, outputName };
+  }
   const outputDir = relDir === '.'
     ? targetDir
     : path.resolve(targetDir, ...relDir.split('/'));

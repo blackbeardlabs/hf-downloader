@@ -12,6 +12,9 @@ const tokenPanelEl = document.querySelector('#token-panel');
 const tokenForm = document.querySelector('#token-form');
 const tokenStatusEl = document.querySelector('#token-status');
 const settingsTokenStatusEl = document.querySelector('#settings-token-status');
+const urlForm = document.querySelector('#url-form');
+const hostForm = document.querySelector('#host-form');
+const hostMessage = document.querySelector('#host-message');
 const hfForm = document.querySelector('#hf-form');
 const hfFilesEl = document.querySelector('#hf-files');
 const hfFileToolsEl = document.querySelector('#hf-file-tools');
@@ -330,7 +333,117 @@ function repoTargetRelativePath(repoId) {
   return parts.join('/');
 }
 
+function updateDestination(form, clear = false) {
+  const remote = form.elements.host_id.selectedOptions[0]?.dataset.kind === 'ssh';
+  const target = form.elements.targetDir;
+  form.querySelector('.remote-hint').classList.toggle('hidden', !remote);
+  if (clear) target.value = '';
+  if (form === hfForm) {
+    target.readOnly = !remote;
+    target.required = remote;
+    if (remote) target.placeholder = '/srv/models/owner/repo';
+    else updateHfTargetDir();
+  }
+}
+
+function renderHost(host) {
+  const row = document.createElement('div');
+  row.className = 'button-row';
+  const label = document.createElement('span');
+  const user = host.ssh_user ? `${host.ssh_user}@` : '';
+  label.textContent = `${host.name} (${user}${host.ssh_host}:${host.ssh_port})`;
+  row.append(label);
+
+  function action(title, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = title;
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      hostMessage.textContent = '';
+      try {
+        await handler();
+      } catch (error) {
+        hostMessage.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    row.append(button);
+  }
+
+  action('Test', async () => {
+    hostMessage.textContent = 'Testing SSH connection...';
+    const result = await api(`/api/hosts/${host.id}/test`, { method: 'POST' });
+    hostMessage.textContent = result.ok ? result.output : result.error;
+  });
+  action('Edit', () => {
+    hostForm.dataset.id = host.id;
+    for (const field of hostForm.elements) {
+      if (field.name) field.value = host[field.name] ?? '';
+    }
+    hostMessage.textContent = `Editing ${host.name}`;
+    hostForm.elements.namedItem('name').focus();
+  });
+  action('Delete', async () => {
+    if (!confirm(`Delete host ${host.name}?`)) return;
+    await api(`/api/hosts/${host.id}`, { method: 'DELETE' });
+    if (Number(hostForm.dataset.id) === host.id) hostForm.reset();
+    await loadHosts();
+  });
+  return row;
+}
+
+async function loadHosts(initial = false) {
+  try {
+    const { hosts } = await api('/api/hosts');
+    document.querySelector('#host-list').replaceChildren(...hosts.filter((h) => h.kind === 'ssh').map(renderHost));
+    for (const form of [hfForm, urlForm]) {
+      const select = form.elements.host_id;
+      const previous = select.value;
+      select.replaceChildren(...hosts.map((host) => {
+        const option = document.createElement('option');
+        option.textContent = host.name;
+        option.value = host.id;
+        option.dataset.kind = host.kind;
+        option.selected = String(host.id) === previous;
+        return option;
+      }));
+      if (initial) restoreForm(form, form === hfForm ? 'hfFormDraft' : 'urlFormDraft');
+      const missing = select.selectedIndex < 0 || (previous && select.value !== previous);
+      if (missing) select.selectedIndex = 0;
+      updateDestination(form, missing);
+    }
+  } catch (error) {
+    hostMessage.textContent = error.message;
+  }
+}
+
+hostForm.addEventListener('reset', () => {
+  delete hostForm.dataset.id;
+  hostMessage.textContent = '';
+});
+
+hostForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const id = hostForm.dataset.id;
+  const fields = Object.fromEntries(new FormData(hostForm));
+  fields.ssh_port = Number(fields.ssh_port);
+  try {
+    await api(id ? `/api/hosts/${id}` : '/api/hosts', {
+      method: id ? 'PUT' : 'POST',
+      body: JSON.stringify(fields)
+    });
+    hostForm.reset();
+    hostMessage.textContent = 'Host saved';
+    await loadHosts();
+  } catch (error) {
+    hostMessage.textContent = error.message;
+  }
+});
+
 function updateHfTargetDir() {
+  if (!hfForm.elements.targetDir.readOnly) return;
   const target = hfForm.elements.targetDir;
   if (!target) return;
   target.placeholder = modelRootsLoaded && !primaryModelsRoot ? 'Set Models root in Settings' : '';
@@ -382,12 +495,16 @@ function actionButtons(job) {
   `;
 }
 
+function jobHostLabel(job) {
+  return job.host_kind === 'ssh' ? ` · ${job.host_name}` : '';
+}
+
 function renderJobs(jobs) {
   jobsEl.innerHTML = jobs.map((job) => `
     <tr class="${job.id === selectedJobId ? 'selected' : ''}" data-job-id="${job.id}">
       <td class="cell-name">
-        <button class="link truncate" data-action="select" data-id="${job.id}" type="button" title="${escapeHtml(job.name)}">${escapeHtml(job.name)}</button>
-        <div class="job-meta">${escapeHtml(job.type)}</div>
+        <button class="link truncate" data-action="select" data-id="${job.id}" type="button"></button>
+        <div class="job-meta"></div>
       </td>
       <td><span class="status ${job.status}">${job.status}</span></td>
       <td>${progressBar(job.progress_percent, job.progress_basis === 'files' ? 'file count' : 'bytes')}</td>
@@ -398,6 +515,13 @@ function renderJobs(jobs) {
       <td class="actions">${actionButtons(job)}</td>
     </tr>
   `).join('');
+  jobsEl.querySelectorAll('.cell-name').forEach((cell, index) => {
+    const job = jobs[index];
+    const button = cell.querySelector('button');
+    button.title = job.name;
+    button.textContent = job.name;
+    cell.querySelector('.job-meta').textContent = job.type + jobHostLabel(job);
+  });
 }
 
 function renderFiles(files) {
@@ -609,6 +733,7 @@ function initResizableModals() {
 function hfPayloadFromForm() {
   const form = new FormData(hfForm);
   const payload = Object.fromEntries(form.entries());
+  payload.host_id = Number(payload.host_id);
   payload.include = payload.include ? payload.include.split(',').map((v) => v.trim()).filter(Boolean) : [];
   payload.exclude = payload.exclude ? payload.exclude.split(',').map((v) => v.trim()).filter(Boolean) : [];
   return payload;
@@ -717,6 +842,7 @@ async function openSettings() {
   fillSettingsForm(policyData.policy);
   fillModelRoots(rootsData.roots);
   settingsModalEl.classList.remove('hidden');
+  await loadHosts();
 }
 
 function closeSettings() {
@@ -1009,7 +1135,7 @@ async function refresh() {
         filesEl.innerHTML = '';
         return;
       }
-      selectedJobEl.textContent = selected ? `${selected.name} (${selected.status})` : 'Select a job';
+      selectedJobEl.textContent = selected ? `${selected.name}${jobHostLabel(selected)} (${selected.status})` : 'Select a job';
       const { files } = await api(`/api/jobs/${selectedJobId}/files`);
       renderFiles(files);
     }
@@ -1050,8 +1176,10 @@ tokenForm.addEventListener('submit', async (event) => {
 hfFilesEl.addEventListener('change', updateHfSelectionCount);
 hfFileFilterEl.addEventListener('input', filterHfPreview);
 
-restoreForm(hfForm, 'hfFormDraft');
-restoreForm(document.querySelector('#url-form'), 'urlFormDraft');
+loadHosts(true);
+for (const form of [hfForm, urlForm]) {
+  form.elements.host_id.addEventListener('input', () => updateDestination(form, true));
+}
 persistForm(hfForm, 'hfFormDraft');
 persistForm(document.querySelector('#url-form'), 'urlFormDraft');
 document.querySelectorAll('table.jobs-table, table.files-table, table.models-table').forEach(initResizableTable);
@@ -1135,6 +1263,7 @@ document.querySelector('#url-form').addEventListener('submit', async (event) => 
   const form = new FormData(event.currentTarget);
   const payload = {
     type: 'url_list',
+    host_id: Number(form.get('host_id')),
     name: form.get('name'),
     targetDir: form.get('targetDir'),
     urls: String(form.get('urls') || '').split(/\r?\n/).map((v) => v.trim()).filter(Boolean)

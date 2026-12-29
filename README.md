@@ -22,7 +22,7 @@ The app runs locally on Linux, macOS, and Windows. There is no account system, c
 
 - Node.js 20 or newer
 - npm
-- `aria2c`
+- `aria2c` on each machine that downloads files
 
 Check Node.js:
 
@@ -134,7 +134,7 @@ For source-code development, `HF_TOKEN` in `.env` is still supported as a fallba
 
 ## Hugging Face Repo Download
 
-Set `Models root` in Settings before importing Hugging Face repos. The first folder in that list is also used as the Hugging Face download root. Repos are downloaded under `owner/repo-name` folders inside that root.
+For local downloads, set `Models root` in Settings before importing Hugging Face repos. The first folder in that list is also used as the Hugging Face download root. Repos are downloaded under `owner/repo-name` folders inside that root.
 
 Example:
 
@@ -179,6 +179,21 @@ https://example.com/file2.zip
 ```
 
 Click `Create`, then `start`.
+
+## Remote download hosts (SSH)
+
+Each host downloads one file at a time. Different hosts can download in parallel, including **This machine**. Starting another job on the same host pauses the previous job. The speed cap applies separately to each active transfer.
+
+1. Install the OpenSSH client on the machine running HF Downloader. Configure key-based login that works with `BatchMode=yes` without a password prompt. Load passphrase-protected keys into an SSH agent first.
+2. On the remote host, provide a POSIX shell, `aria2c` in the non-interactive SSH session's `PATH`, a writable `/tmp` for temporary pidfiles, and write access to the destination.
+3. In **Settings → Remote hosts (SSH)**, enter a name such as `Lab`, host `compute.example.org`, port `22`, and user `alex`. Leave User blank for the default SSH username. Optionally enter a local key file path such as `/home/alex/.ssh/id_ed25519`. Choose **Save host**, then **Test** to check the remote aria2 version.
+4. Choose **Lab** under **Target host** in either download form. Enter the full remote folder, for example `/srv/models/owner/repo`, then create and start the job. Remote Hugging Face imports use that folder directly and preserve repository subfolders. The local Models root does not apply.
+
+Only the key path is saved. Never paste the private key. SSH uses `StrictHostKeyChecking=accept-new`, which accepts an unknown host key on first use and rejects changed keys. Verify the fingerprint independently and add it to `known_hosts` beforehand if you need to authenticate the first connection.
+
+Use only hosts you trust. For eligible Hugging Face HTTPS URLs, the remote process receives the Authorization header and URL through SSH stdin. The token stays off the command line. Pausing or cancelling uses a second SSH connection to stop the remote process. If connectivity is lost, check the remote process before resuming.
+
+The Model Indexer still scans local folders only. Remove jobs that reference a host before deleting it from Settings.
 
 ## Pause, Resume, Cancel, Delete
 
@@ -228,8 +243,15 @@ The model table shows domain, format, architecture, creator, base/fine-tune hint
 
 ## API Endpoints
 
+Both `POST /api/jobs` and `POST /api/hf/import` accept an optional numeric `host_id` from `GET /api/hosts`. Omitting it selects this machine.
+
 ```txt
 GET    /api/health
+GET    /api/hosts
+POST   /api/hosts
+PUT    /api/hosts/:id
+DELETE /api/hosts/:id
+POST   /api/hosts/:id/test
 GET    /api/system/aria2
 POST   /api/system/aria2/install
 GET    /api/settings/hf-token
@@ -307,6 +329,6 @@ Packaging notes:
 - No CORS is used. The frontend is served by the same Express server.
 - No TypeScript, bundler, frontend framework, account system, sync, cloud service, or telemetry is used.
 - Physical downloaded files are not deleted when a job is cancelled or deleted from the UI.
-- Default concurrency is one file at a time.
+- Each host runs one download at a time.
 - Press `Esc` to close the file preview, Models, and Settings modals.
 - Modals can be resized from the bottom-right corner. Modal sizes are remembered for the current browser session.
