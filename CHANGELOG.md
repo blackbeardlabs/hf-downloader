@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.5.1 - 2026-12-29
+
+### Fixed
+
+- Fixed model README lookup for top-level model files so it only checks the model root directory and no longer scans unrelated model folders for a README.
+
 ## 1.5.0 - 2026-12-29
 
 ### Added

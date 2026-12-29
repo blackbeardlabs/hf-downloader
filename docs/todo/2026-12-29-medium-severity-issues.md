@@ -49,7 +49,7 @@
     - Check full pipeline indicators (`unet`, `transformer`, `scheduler`, or `pipeline` in `_class_name`) and return `image` or `video` before falling back to standalone `vae`/`lora`/`controlnet` checks in `domainFromDiffusers()`.
     - Add tests for SD/SDXL/Flux-style pipelines and standalone VAE folders.
 
-- [ ] **[Medium] Restrict top-level file README lookup to the model location** *(Review 2.10)*
+- [x] **[Medium] Restrict top-level file README lookup to the model location** *(Review 2.10)*
   - **Files:** `server.js`
   - **Tasks:**
     - When a model file sits directly inside the models root (`containerDir === rootDir`), search only that directory at depth 0 instead of recursively scanning the entire models root.

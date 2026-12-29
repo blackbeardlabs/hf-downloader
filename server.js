@@ -129,6 +129,48 @@ function publicJob(job, speedBps = 0) {
   };
 }
 
+function findReadme(dir, depth = 0, maxDepth = 4) {
+  if (depth > maxDepth) return null;
+  const candidate = path.join(dir, 'README.md');
+  if (fs.existsSync(candidate)) {
+    try {
+      const stat = fs.statSync(candidate);
+      if (stat.isFile()) return candidate;
+    } catch {}
+  }
+  if (depth >= maxDepth) return null;
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const found = findReadme(path.join(dir, entry.name), depth + 1, maxDepth);
+    if (found) return found;
+  }
+  return null;
+}
+
+function readmeSearchForModel(model) {
+  const containerDir = model.format === 'diffusers'
+    ? model.path
+    : path.dirname(model.path);
+  const rootDir = model.root_dir;
+  if (!rootDir) return { dir: containerDir, maxDepth: 4 };
+
+  const relative = path.relative(rootDir, containerDir);
+  const parts = relative.split(path.sep).filter(Boolean);
+  if (!parts.length) {
+    return { dir: containerDir, maxDepth: 0 };
+  }
+  if (parts.length >= 2) {
+    return { dir: path.join(rootDir, parts[0], parts[1]), maxDepth: 4 };
+  }
+  return { dir: path.join(rootDir, parts[0]), maxDepth: 4 };
+}
+
 function hfTargetDirFromRoot(repoId) {
   assertValidRepoId(repoId);
   const root = assertSafeTargetDir(getPrimaryModelRoot());
@@ -361,47 +403,8 @@ function createApp(queue, options = {}) {
     const model = getModel(req.params.id);
     if (!model) return res.status(404).json({ error: 'model not found' });
 
-    const containerDir = model.format === 'diffusers'
-      ? model.path
-      : path.dirname(model.path);
-
-    const rootDir = model.root_dir;
-    let searchDir = containerDir;
-    if (rootDir) {
-      const relPath = path.relative(rootDir, containerDir);
-      const relParts = relPath.split(path.sep);
-      if (relParts.length >= 2) {
-        searchDir = path.join(rootDir, relParts[0], relParts[1]);
-      } else {
-        searchDir = path.join(rootDir, relParts[0]);
-      }
-    }
-
-    function findReadme(dir, depth = 0) {
-      if (depth > 4) return null;
-      const candidate = path.join(dir, 'README.md');
-      if (fs.existsSync(candidate)) {
-        try {
-          const stat = fs.statSync(candidate);
-          if (stat.isFile()) return candidate;
-        } catch {}
-      }
-      if (depth >= 4) return null;
-      let entries = [];
-      try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
-      } catch {
-        return null;
-      }
-      for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        const found = findReadme(path.join(dir, entry.name), depth + 1);
-        if (found) return found;
-      }
-      return null;
-    }
-
-    const readmePath = findReadme(searchDir);
+    const { dir: searchDir, maxDepth } = readmeSearchForModel(model);
+    const readmePath = findReadme(searchDir, 0, maxDepth);
     if (!readmePath) return res.status(404).json({ error: 'No README.md found for this model' });
     try {
       const content = fs.readFileSync(readmePath, 'utf8');
