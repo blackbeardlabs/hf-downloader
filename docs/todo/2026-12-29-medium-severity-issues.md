@@ -93,7 +93,7 @@
     - Remove the duplicate `input` listeners on `<select>` elements (`modelDomainEl`, `modelFormatEl`) that currently fire alongside their `change` listeners.
     - Consider Server-Sent Events for live download progress instead of 2-second polling.
 
-- [ ] **[Medium] Move Model Indexer filesystem I/O off the main thread** *(Review 3.7)*
+- [x] **[Medium] Move Model Indexer filesystem I/O off the main thread** *(Review 3.7)*
   - **Files:** `modelIndexer.js`
   - **Tasks:**
     - Migrate synchronous scanner reads (`directorySize`, `readdirSync`, GGUF and SafeTensors header reads) to `fs.promises` (`opendir`, `stat`, `open`/`read`) or a `worker_threads` worker.

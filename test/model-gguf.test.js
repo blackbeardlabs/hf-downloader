@@ -4,7 +4,12 @@ const path = require('path');
 const { after, test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { readGgufMetadata } = require('../modelIndexer');
+const {
+  readGgufMetadata,
+  readGgufMetadataAsync,
+  readSafeTensorsHeader,
+  readSafeTensorsHeaderAsync
+} = require('../modelIndexer');
 
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-gguf-'));
 
@@ -94,6 +99,39 @@ test('returns metadata parsed before the GGUF read buffer limit is reached', () 
   assert.equal(metadata.gguf_version, 3);
   assert.equal(metadata['general.name'], 'Large Header Model');
   assert.equal(metadata['tokenizer.ggml.tokens'], undefined);
+});
+
+test('async GGUF reader returns the same metadata as the sync reader', async () => {
+  const filePath = path.join(workDir, 'async.gguf');
+  const entries = [
+    ggufEntry('general.name', 8, ggufString('Async Test')),
+    ggufEntry('test.uint64', 10, u64(42))
+  ];
+  fs.writeFileSync(filePath, Buffer.concat([ggufHeader(entries.length), ...entries]));
+
+  const syncResult = readGgufMetadata(filePath);
+  const asyncResult = await readGgufMetadataAsync(filePath);
+  assert.deepEqual(asyncResult, syncResult);
+  assert.equal(asyncResult['general.name'], 'Async Test');
+  assert.equal(asyncResult['test.uint64'], 42);
+});
+
+test('async SafeTensors reader parses metadata and tensors', async () => {
+  const filePath = path.join(workDir, 'model.safetensors');
+  const header = Buffer.from(JSON.stringify({
+    __metadata__: { title: 'Test Model', format: 'pt' },
+    weight: { dtype: 'F16', shape: [1], data_offsets: [0, 2] }
+  }), 'utf8');
+  const length = Buffer.alloc(8);
+  length.writeBigUInt64LE(BigInt(header.length));
+  fs.writeFileSync(filePath, Buffer.concat([length, header, Buffer.alloc(2)]));
+
+  const syncResult = readSafeTensorsHeader(filePath);
+  const asyncResult = await readSafeTensorsHeaderAsync(filePath);
+  assert.deepEqual(asyncResult, syncResult);
+  assert.equal(asyncResult.metadata.title, 'Test Model');
+  assert.deepEqual(asyncResult.metadata.dtypes, ['F16']);
+  assert.deepEqual(asyncResult.tensors, ['weight']);
 });
 
 test('rejects oversized GGUF arrays instead of iterating without bound', () => {

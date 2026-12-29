@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.6.4 - 2026-12-29
+
+### Changed
+
+- Model Indexer scans now use asynchronous filesystem reads (`fs.promises`) for directory traversal, file stats, Diffusers sizes, and GGUF/SafeTensors headers so scanning no longer blocks the Express event loop.
+
 ## 1.6.3 - 2026-12-29
 
 ### Changed

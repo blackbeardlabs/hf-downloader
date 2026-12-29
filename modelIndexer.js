@@ -33,16 +33,16 @@ function compact(value) {
   return text || null;
 }
 
-function safeJson(file) {
+async function safeJson(file) {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return JSON.parse(await fs.promises.readFile(file, 'utf8'));
   } catch {
     return null;
   }
 }
 
-function statInfo(filePath) {
-  const stat = fs.statSync(filePath);
+async function statInfo(filePath) {
+  const stat = await fs.promises.stat(filePath);
   return {
     sizeBytes: stat.size,
     modifiedAt: stat.mtime.toISOString()
@@ -290,14 +290,10 @@ function readGgufValue(reader, type, depth = 0) {
   return null;
 }
 
-function readGgufMetadata(filePath) {
-  const fd = fs.openSync(filePath, 'r');
+function parseGgufMetadata(buffer) {
   let metadata = {};
   try {
-    const readSize = Math.min(fs.fstatSync(fd).size, 16 * 1024 * 1024);
-    const buffer = Buffer.alloc(readSize);
-    fs.readSync(fd, buffer, 0, readSize, 0);
-    if (buffer.toString('utf8', 0, 4) !== 'GGUF') return {};
+    if (buffer.length < 4 || buffer.toString('utf8', 0, 4) !== 'GGUF') return {};
     const reader = new BufferReader(buffer);
     reader.skip(4);
     const version = reader.u32();
@@ -316,8 +312,48 @@ function readGgufMetadata(filePath) {
     return metadata;
   } catch {
     return metadata;
+  }
+}
+
+function readGgufMetadata(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const readSize = Math.min(fs.fstatSync(fd).size, 16 * 1024 * 1024);
+    const buffer = Buffer.alloc(readSize);
+    const bytesRead = fs.readSync(fd, buffer, 0, readSize, 0);
+    return parseGgufMetadata(buffer.subarray(0, bytesRead));
+  } catch {
+    return {};
   } finally {
     fs.closeSync(fd);
+  }
+}
+
+async function readGgufMetadataAsync(filePath) {
+  let handle = null;
+  try {
+    handle = await fs.promises.open(filePath, 'r');
+    const stat = await handle.stat();
+    const readSize = Math.min(stat.size, 16 * 1024 * 1024);
+    const buffer = Buffer.alloc(readSize);
+    const { bytesRead } = await handle.read(buffer, 0, readSize, 0);
+    return parseGgufMetadata(buffer.subarray(0, bytesRead));
+  } catch {
+    return {};
+  } finally {
+    if (handle) await handle.close().catch(() => {});
+  }
+}
+
+function parseSafeTensorsHeaderBuffer(buffer) {
+  try {
+    const parsed = JSON.parse(buffer.toString('utf8'));
+    const metadata = parsed.__metadata__ || {};
+    const tensors = Object.keys(parsed).filter((key) => key !== '__metadata__');
+    const dtypes = [...new Set(tensors.map((key) => parsed[key]?.dtype).filter(Boolean))];
+    return { metadata: { ...metadata, dtypes }, tensors };
+  } catch {
+    return { metadata: {}, tensors: [] };
   }
 }
 
@@ -332,11 +368,7 @@ function readSafeTensorsHeader(filePath) {
     }
     const headerBuffer = Buffer.alloc(headerLength);
     fs.readSync(fd, headerBuffer, 0, headerLength, 8);
-    const parsed = JSON.parse(headerBuffer.toString('utf8'));
-    const metadata = parsed.__metadata__ || {};
-    const tensors = Object.keys(parsed).filter((key) => key !== '__metadata__');
-    const dtypes = [...new Set(tensors.map((key) => parsed[key]?.dtype).filter(Boolean))];
-    return { metadata: { ...metadata, dtypes }, tensors };
+    return parseSafeTensorsHeaderBuffer(headerBuffer);
   } catch {
     return { metadata: {}, tensors: [] };
   } finally {
@@ -344,9 +376,31 @@ function readSafeTensorsHeader(filePath) {
   }
 }
 
-function modelFromGguf(filePath, rootDir, scanStamp) {
-  const info = statInfo(filePath);
-  const metadata = readGgufMetadata(filePath);
+async function readSafeTensorsHeaderAsync(filePath) {
+  let handle = null;
+  try {
+    handle = await fs.promises.open(filePath, 'r');
+    const lengthBuffer = Buffer.alloc(8);
+    await handle.read(lengthBuffer, 0, 8, 0);
+    const headerLength = readUInt64(lengthBuffer, 0);
+    if (!Number.isFinite(headerLength) || headerLength <= 0 || headerLength > 64 * 1024 * 1024) {
+      return { metadata: {}, tensors: [] };
+    }
+    const headerBuffer = Buffer.alloc(headerLength);
+    await handle.read(headerBuffer, 0, headerLength, 8);
+    return parseSafeTensorsHeaderBuffer(headerBuffer);
+  } catch {
+    return { metadata: {}, tensors: [] };
+  } finally {
+    if (handle) await handle.close().catch(() => {});
+  }
+}
+
+async function modelFromGguf(filePath, rootDir, scanStamp) {
+  const [info, metadata] = await Promise.all([
+    statInfo(filePath),
+    readGgufMetadataAsync(filePath)
+  ]);
   const name = modelDisplayName(filePath, rootDir, metadata['general.name']);
   return {
     rootDir,
@@ -369,9 +423,11 @@ function modelFromGguf(filePath, rootDir, scanStamp) {
   };
 }
 
-function modelFromSafeTensors(filePath, rootDir, scanStamp) {
-  const info = statInfo(filePath);
-  const { metadata, tensors } = readSafeTensorsHeader(filePath);
+async function modelFromSafeTensors(filePath, rootDir, scanStamp) {
+  const [info, { metadata, tensors }] = await Promise.all([
+    statInfo(filePath),
+    readSafeTensorsHeaderAsync(filePath)
+  ]);
   const name = modelDisplayName(filePath, rootDir, metadata.title || metadata.name || metadata.model_name);
   return {
     rootDir,
@@ -414,11 +470,11 @@ function domainFromDiffusers(config, modelPath) {
   return 'image';
 }
 
-function directorySize(dir) {
+async function directorySize(dir) {
   let total = 0;
   let entries = [];
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = await fs.promises.readdir(dir, { withFileTypes: true });
   } catch {
     return total;
   }
@@ -426,8 +482,8 @@ function directorySize(dir) {
     const full = path.join(dir, entry.name);
     if (entry.isSymbolicLink()) continue;
     try {
-      if (entry.isDirectory()) total += directorySize(full);
-      if (entry.isFile()) total += fs.statSync(full).size;
+      if (entry.isDirectory()) total += await directorySize(full);
+      if (entry.isFile()) total += (await fs.promises.stat(full)).size;
     } catch {
       // Ignore unreadable files while estimating model size.
     }
@@ -435,9 +491,9 @@ function directorySize(dir) {
   return total;
 }
 
-function modelFromDiffusers(dirPath, rootDir, scanStamp) {
-  const config = safeJson(path.join(dirPath, 'model_index.json')) || {};
-  const info = statInfo(dirPath);
+async function modelFromDiffusers(dirPath, rootDir, scanStamp) {
+  const config = await safeJson(path.join(dirPath, 'model_index.json')) || {};
+  const info = await statInfo(dirPath);
   const name = compact(config._name_or_path) || path.basename(dirPath);
   const components = Object.keys(config).filter((key) => !key.startsWith('_'));
   return {
@@ -454,14 +510,14 @@ function modelFromDiffusers(dirPath, rootDir, scanStamp) {
     params: inferParams(dirPath),
     precision: null,
     contextLength: null,
-    sizeBytes: directorySize(dirPath),
+    sizeBytes: await directorySize(dirPath),
     modifiedAt: info.modifiedAt,
     metadata: { class_name: config._class_name, components },
     scannedAt: scanStamp
   };
 }
 
-function indexFile(filePath, rootDir, scanStamp) {
+async function indexFile(filePath, rootDir, scanStamp) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.gguf') return modelFromGguf(filePath, rootDir, scanStamp);
   if (ext === '.safetensors') return modelFromSafeTensors(filePath, rootDir, scanStamp);
@@ -519,16 +575,16 @@ function groupModelFiles(files) {
   });
 }
 
-function modelFromFileGroup(group, rootDir, scanStamp) {
+async function modelFromFileGroup(group, rootDir, scanStamp) {
   const representative = group.files[0];
-  const model = indexFile(representative, rootDir, scanStamp);
+  const model = await indexFile(representative, rootDir, scanStamp);
   if (!model) return null;
   if (group.files.length <= 1) return model;
 
   let sizeBytes = 0;
   let modifiedAt = model.modifiedAt;
   for (const file of group.files) {
-    const info = statInfo(file);
+    const info = await statInfo(file);
     sizeBytes += info.sizeBytes;
     if (!modifiedAt || info.modifiedAt > modifiedAt) modifiedAt = info.modifiedAt;
   }
@@ -559,7 +615,7 @@ async function collectGroups(rootDir, currentDir, groups, counter) {
 
   let entries = [];
   try {
-    entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    entries = await fs.promises.readdir(currentDir, { withFileTypes: true });
   } catch (error) {
     scanStatus.errors.push({ path: currentDir, error: error.message });
     return;
@@ -611,10 +667,10 @@ async function indexGroups(groups, scanStamp) {
       let model = null;
       if (item.type === 'diffusers') {
         scanStatus.scanned += 1;
-        model = modelFromDiffusers(item.dirPath, item.rootDir, scanStamp);
+        model = await modelFromDiffusers(item.dirPath, item.rootDir, scanStamp);
       } else {
         scanStatus.scanned += item.group.files.length;
-        model = modelFromFileGroup(item.group, item.rootDir, scanStamp);
+        model = await modelFromFileGroup(item.group, item.rootDir, scanStamp);
       }
       if (model) {
         model.ignored = item.ignored || false;
@@ -627,12 +683,12 @@ async function indexGroups(groups, scanStamp) {
   }
 }
 
-function validateRoots(roots) {
+async function validateRoots(roots) {
   const clean = [];
   for (const root of roots || []) {
     const resolved = path.resolve(String(root || '').trim());
     if (!resolved) continue;
-    const stat = fs.statSync(resolved);
+    const stat = await fs.promises.stat(resolved);
     if (!stat.isDirectory()) throw new Error(`Model root is not a directory: ${root}`);
     clean.push(resolved);
   }
@@ -641,8 +697,15 @@ function validateRoots(roots) {
 
 async function scanModelRoots(roots) {
   if (scanStatus.running) throw new Error('Model scan is already running');
-  const resolvedRoots = validateRoots(roots);
-  if (!resolvedRoots.length) throw new Error('Add at least one model root before scanning');
+  scanStatus.running = true;
+  let resolvedRoots;
+  try {
+    resolvedRoots = await validateRoots(roots);
+    if (!resolvedRoots.length) throw new Error('Add at least one model root before scanning');
+  } catch (error) {
+    scanStatus.running = false;
+    throw error;
+  }
   Object.assign(scanStatus, {
     running: true,
     startedAt: new Date().toISOString(),
@@ -699,5 +762,7 @@ module.exports = {
   shardInfo,
   domainFromDiffusers,
   readGgufMetadata,
-  readSafeTensorsHeader
+  readGgufMetadataAsync,
+  readSafeTensorsHeader,
+  readSafeTensorsHeaderAsync
 };
