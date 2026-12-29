@@ -4,8 +4,11 @@ const { app, BrowserWindow, dialog, shell } = require('electron');
 const { isAllowedExternalUrl, isSameOriginUrl } = require('./navigation');
 
 let serverHandle = null;
+let shutdownServerFn = null;
 let mainWindow = null;
 let logFile = null;
+let quitShutdownStarted = false;
+let quitReady = false;
 
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}\n`;
@@ -76,7 +79,8 @@ async function start() {
   log('app starting');
 
   try {
-    const { startServer } = require('../server');
+    const { startServer, shutdownServer } = require('../server');
+    shutdownServerFn = shutdownServer;
     serverHandle = startServer({
       port: 0,
       log: false,
@@ -121,11 +125,22 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   log('before-quit');
-  if (serverHandle?.server?.listening) {
-    serverHandle.server.close();
-  }
+  if (quitReady || !serverHandle) return;
+  event.preventDefault();
+  if (quitShutdownStarted) return;
+  quitShutdownStarted = true;
+  const handle = serverHandle;
+  Promise.resolve(shutdownServerFn ? shutdownServerFn(handle) : undefined)
+    .catch((error) => {
+      log(`shutdown failed: ${error.stack || error.message}`);
+    })
+    .finally(() => {
+      log('shutdown complete');
+      quitReady = true;
+      app.quit();
+    });
 });
 
 app.on('activate', () => {

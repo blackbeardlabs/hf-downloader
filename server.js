@@ -4,6 +4,7 @@ const fs = require('fs');
 const express = require('express');
 const path = require('path');
 const {
+  db,
   resetInterruptedWork,
   createJob,
   addFile,
@@ -582,9 +583,53 @@ function startServer(options = {}) {
   return { app, server, queue, port };
 }
 
+function closeHttpServer(server) {
+  return new Promise((resolve) => {
+    if (!server || !server.listening) {
+      resolve();
+      return;
+    }
+    server.close(() => resolve());
+    if (typeof server.closeIdleConnections === 'function') {
+      server.closeIdleConnections();
+    }
+  });
+}
+
+function shutdownServer(handle) {
+  if (!handle) return Promise.resolve();
+  if (handle.shutdownPromise) return handle.shutdownPromise;
+
+  handle.shutdownPromise = (async () => {
+    try {
+      if (handle.queue && typeof handle.queue.shutdown === 'function') {
+        await handle.queue.shutdown();
+      }
+    } finally {
+      await closeHttpServer(handle.server);
+      if (db.open) db.close();
+    }
+  })();
+  return handle.shutdownPromise;
+}
+
 if (require.main === module) {
   try {
-    startServer();
+    const handle = startServer();
+    let shutdownStarted = false;
+    const shutdown = (signal) => {
+      if (shutdownStarted) return;
+      shutdownStarted = true;
+      console.log(`Received ${signal}, shutting down`);
+      shutdownServer(handle)
+        .then(() => process.exit(0))
+        .catch((error) => {
+          console.error(error.message);
+          process.exit(1);
+        });
+    };
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
   } catch (error) {
     console.error(error.message);
     console.error('Linux Mint / Ubuntu / Debian: sudo apt update && sudo apt install aria2');
@@ -597,6 +642,7 @@ if (require.main === module) {
 module.exports = {
   createApp,
   startServer,
+  shutdownServer,
   ensureAria2,
   saveDownloadPolicyForQueue
 };

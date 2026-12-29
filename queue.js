@@ -34,6 +34,8 @@ class DownloadQueue {
     this.options = options;
     this.active = null;
     this.preferredJobId = null;
+    this.shuttingDown = false;
+    this.shutdownPromise = null;
     this.monitor = new DownloadPolicyMonitor();
     this.progress = {
       jobId: null,
@@ -49,6 +51,7 @@ class DownloadQueue {
     const nextJobId = Number(jobId);
     if (!job) throw new Error('job not found');
     if (job.status === 'cancelled') throw new Error('cancelled jobs cannot be started');
+    if (this.shuttingDown) throw new Error('Server is shutting down');
     if (this.active && this.active.jobId === nextJobId) {
       updateJob(nextJobId, { status: 'running', error: null });
       return;
@@ -126,7 +129,41 @@ class DownloadQueue {
     return false;
   }
 
+  shutdown(graceMs = 5000) {
+    if (this.shutdownPromise) return this.shutdownPromise;
+    this.shuttingDown = true;
+    this.preferredJobId = null;
+
+    const active = this.active;
+    if (!active) {
+      this.shutdownPromise = Promise.resolve();
+      return this.shutdownPromise;
+    }
+
+    active.reason = 'shutdown';
+    this.monitor.stop();
+    this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+
+    const child = active.child;
+    if (child && child.exitCode === null && child.signalCode === null) {
+      try {
+        child.kill('SIGTERM');
+      } catch {}
+      active.killTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          try {
+            child.kill('SIGKILL');
+          } catch {}
+        }
+      }, graceMs);
+    }
+
+    this.shutdownPromise = active.done || Promise.resolve();
+    return this.shutdownPromise;
+  }
+
   pump() {
+    if (this.shuttingDown) return;
     if (this.active) return;
 
     const job = this.findNextRunnableJob();
@@ -206,12 +243,29 @@ class DownloadQueue {
         }
       }
     });
-    this.active = { jobId: job.id, fileId: file.id, child, reason: null };
+    const activeState = {
+      jobId: job.id,
+      fileId: file.id,
+      child,
+      reason: null,
+      killTimer: null,
+      done: null
+    };
+    this.active = activeState;
 
-    promise.then((result) => {
+    activeState.done = promise.then((result) => {
       const active = this.active;
       this.active = null;
+      if (active?.killTimer) clearTimeout(active.killTimer);
       const latestFile = listFiles(job.id).find((item) => item.id === file.id) || file;
+
+      if (active && active.reason === 'shutdown') {
+        this.monitor.stop();
+        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+        updateFile(file.id, { status: 'paused', last_error: null });
+        updateJob(job.id, { status: 'paused', error: 'Server shut down while job was running' });
+        return;
+      }
 
       if (active && active.reason === 'paused') {
         this.monitor.stop();
@@ -274,7 +328,9 @@ class DownloadQueue {
       this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
       setImmediate(() => this.pump());
     }).catch((error) => {
+      const active = this.active;
       this.active = null;
+      if (active?.killTimer) clearTimeout(active.killTimer);
       this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
       updateFile(file.id, { status: 'queued', last_error: error.message });
       setImmediate(() => this.pump());

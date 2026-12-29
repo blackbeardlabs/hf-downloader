@@ -46,7 +46,7 @@
     - Keep `serverHandle.server` listening on `darwin` when all windows are closed so clicking the Dock icon (`activate`) cleanly reopens `BrowserWindow`.
     - Move server shutdown to `app.on('before-quit', ...)`.
 
-- [ ] **[High] Terminate active `aria2c` child processes and close SQLite on app quit / server shutdown** *(Review 2.2)*
+- [x] **[High] Terminate active `aria2c` child processes and close SQLite on app quit / server shutdown** *(Review 2.2)*
   - **Files:** `queue.js`, `server.js:518-550`, `electron/main.js:92-108`
   - **Tasks:**
     - Add `queue.shutdown()` to terminate `this.active.child` (`SIGTERM` with fallback `SIGKILL` timeout) and mark interrupted work cleanly.

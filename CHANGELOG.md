@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.8 - 2026-12-29
+
+### Fixed
+
+- Added graceful shutdown: active `aria2c` downloads now receive `SIGTERM` with a `SIGKILL` fallback, interrupted jobs are marked paused, and the HTTP server and SQLite connection are closed on Electron quit and on Node `SIGINT`/`SIGTERM`.
+
 ## 1.4.7 - 2026-12-29
 
 ### Fixed
