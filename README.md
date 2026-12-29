@@ -103,12 +103,11 @@ DOWNLOAD_ROOT=/home/YOUR_USER/Downloads/hf-downloader
 LOWEST_SPEED_LIMIT=50K
 ARIA2_TIMEOUT=60
 ARIA2_RETRY_WAIT=10
-ARIA2_MAX_RETRIES=5
 ARIA2_RETRY_BACKOFF_MS=5000
 ARIA2_RETRY_MAX_BACKOFF_MS=60000
 ```
 
-`ARIA2_MAX_RETRIES` limits retries after retryable download failures. Retry delays start at `ARIA2_RETRY_BACKOFF_MS` and double up to `ARIA2_RETRY_MAX_BACKOFF_MS`.
+Failed downloads keep retrying indefinitely. Retry delays start at `ARIA2_RETRY_BACKOFF_MS` and double up to `ARIA2_RETRY_MAX_BACKOFF_MS`.
 
 On macOS or Windows, set `DOWNLOAD_ROOT` to a valid local path for your machine.
 

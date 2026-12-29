@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.5.3 - 2026-12-29
+
+### Changed
+
+- Removed the application retry limit (`ARIA2_MAX_RETRIES`): failed downloads, including terminal errors and missing-binary failures, now stay queued and keep retrying indefinitely with the capped exponential backoff instead of failing the file or job.
+
 ## 1.5.2 - 2026-12-29
 
 ### Fixed

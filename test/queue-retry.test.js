@@ -91,68 +91,64 @@ test('retry backoff doubles and respects the maximum delay', () => {
   assert.deepEqual(delays, [5000, 10000, 20000, 40000, 60000, 60000]);
 });
 
-test('terminal aria2 failures fail the job without retrying', { skip: process.platform === 'win32' }, async () => {
+test('terminal aria2 failures keep retrying instead of failing the job', { skip: process.platform === 'win32' }, async () => {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-retry-'));
   const fake = writeFailingAria2(workDir, { exitCode: 9, stderr: 'not enough disk space' });
   let queue;
   try {
     const started = createQueueWithJob(workDir, fake.scriptPath, {
-      maxRetries: 3,
-      retryBackoffMs: 1000,
-      retryMaxBackoffMs: 1000
+      retryBackoffMs: 150,
+      retryMaxBackoffMs: 150
     });
     queue = started.queue;
-    await waitFor(() => getJob(started.job.id).status === 'failed');
-
-    assert.equal(fake.readAttempts(), 1);
-    assert.match(getJob(started.job.id).error, /Not enough disk space/);
-    assert.equal(listFiles(started.job.id)[0].status, 'failed');
-    assert.equal(queue.retryTimer, null);
+    await waitFor(() => {
+      const [file] = listFiles(started.job.id);
+      return file.status === 'queued' && /Not enough disk space/.test(file.last_error || '');
+    });
+    assert.notEqual(getJob(started.job.id).status, 'failed');
+    await waitFor(() => fake.readAttempts() >= 2);
+    assert.notEqual(getJob(started.job.id).status, 'failed');
+    assert.notEqual(listFiles(started.job.id)[0].status, 'failed');
   } finally {
     await queue?.shutdown().catch(() => {});
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 });
 
-test('missing aria2c binary fails the job without retrying', async () => {
+test('missing aria2c binary keeps retrying instead of failing the job', async () => {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-retry-'));
   let queue;
   try {
     const started = createQueueWithJob(workDir, path.join(workDir, 'missing-aria2c'), {
-      maxRetries: 3,
-      retryBackoffMs: 1000,
-      retryMaxBackoffMs: 1000
+      retryBackoffMs: 10,
+      retryMaxBackoffMs: 20
     });
     queue = started.queue;
-    await waitFor(() => getJob(started.job.id).status === 'failed');
+    await waitFor(() => listFiles(started.job.id)[0].attempts >= 3);
 
-    assert.equal(listFiles(started.job.id)[0].status, 'failed');
-    assert.equal(queue.retryTimer, null);
+    assert.notEqual(getJob(started.job.id).status, 'failed');
+    assert.notEqual(listFiles(started.job.id)[0].status, 'failed');
   } finally {
     await queue?.shutdown().catch(() => {});
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 });
 
-test('retryable failures stop after the configured retry limit', { skip: process.platform === 'win32' }, async () => {
+test('retryable failures keep retrying beyond the old retry cap', { skip: process.platform === 'win32' }, async () => {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-retry-'));
   const fake = writeFailingAria2(workDir, { exitCode: 2, stderr: 'network problem' });
   let queue;
   try {
     const started = createQueueWithJob(workDir, fake.scriptPath, {
-      maxRetries: 2,
-      retryBackoffMs: 10,
-      retryMaxBackoffMs: 20
+      retryBackoffMs: 5,
+      retryMaxBackoffMs: 10
     });
     queue = started.queue;
-    await waitFor(() => getJob(started.job.id).status === 'failed');
+    await waitFor(() => fake.readAttempts() >= 7);
 
-    assert.equal(fake.readAttempts(), 3);
-    assert.match(getJob(started.job.id).error, /Download failed after 3 attempts \(retry limit: 2\)/);
-    const [file] = listFiles(started.job.id);
-    assert.equal(file.status, 'failed');
-    assert.equal(file.attempts, 3);
-    assert.equal(queue.retryTimer, null);
+    assert.notEqual(getJob(started.job.id).status, 'failed');
+    assert.notEqual(listFiles(started.job.id)[0].status, 'failed');
+    assert.equal(getJob(started.job.id).error, null);
   } finally {
     await queue?.shutdown().catch(() => {});
     fs.rmSync(workDir, { recursive: true, force: true });
@@ -165,7 +161,6 @@ test('retryable failures schedule a backoff timer before retrying', { skip: proc
   let queue;
   try {
     const started = createQueueWithJob(workDir, fake.scriptPath, {
-      maxRetries: 10,
       retryBackoffMs: 500,
       retryMaxBackoffMs: 1000
     });

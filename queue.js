@@ -137,7 +137,6 @@ class HostQueue {
     this.preferredJobId = null;
     this.shuttingDown = false;
     this.shutdownPromise = null;
-    this.maxRetries = Math.floor(nonNegativeNumber(options.maxRetries, 5));
     this.retryBackoffMs = nonNegativeNumber(options.retryBackoffMs, 5000);
     this.retryMaxBackoffMs = Math.max(
       nonNegativeNumber(options.retryMaxBackoffMs, 60000),
@@ -301,7 +300,10 @@ class HostQueue {
     const file = nextQueuedFile(job.id);
     if (!file) {
       const done = !hasIncompleteFiles(job.id);
-      updateJob(job.id, { status: done ? 'completed' : 'failed', error: done ? null : 'No queued files remain' });
+      updateJob(job.id, {
+        status: done ? 'completed' : 'paused',
+        error: done ? null : 'No runnable files remain'
+      });
       setImmediate(() => this.pump());
       return;
     }
@@ -435,22 +437,12 @@ class HostQueue {
         const size = diskSize || latestFile.size || latestFile.downloaded || file.size || file.downloaded || null;
         updateFile(file.id, { status: 'completed', size, downloaded: size, last_error: null });
         this.preferredJobId = job.id;
-      } else if (result.nonRetryable || result.childError) {
-        updateFile(file.id, { status: 'failed', last_error: result.error || 'Download failed' });
-        updateJob(job.id, { status: 'failed', error: result.error || 'Download failed' });
       } else {
         const failedAttempt = Number(file.attempts || 0) + 1;
-        const baseError = result.error || 'Download failed';
-        if (failedAttempt > this.maxRetries) {
-          const error = `${baseError}\n\nDownload failed after ${failedAttempt} attempt${failedAttempt === 1 ? '' : 's'} (retry limit: ${this.maxRetries}).`;
-          updateFile(file.id, { status: 'failed', last_error: error });
-          updateJob(job.id, { status: 'failed', error });
-        } else {
-          updateFile(file.id, { status: 'queued', last_error: baseError });
-          this.preferredJobId = job.id;
-          this.scheduleRetry(retryDelayForAttempt(failedAttempt, this));
-          return;
-        }
+        updateFile(file.id, { status: 'queued', last_error: result.error || 'Download failed' });
+        this.preferredJobId = job.id;
+        this.scheduleRetry(retryDelayForAttempt(failedAttempt, this));
+        return;
       }
 
       setImmediate(() => this.pump());

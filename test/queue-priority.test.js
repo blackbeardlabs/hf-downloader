@@ -97,8 +97,7 @@ function createQueue(scriptPath, policy = defaultDownloadPolicy) {
     lowestSpeedLimit: '50K',
     timeout: 5,
     retryWait: 1,
-    getPolicy: () => policy,
-    maxRetries: 0
+    getPolicy: () => policy
   });
 }
 

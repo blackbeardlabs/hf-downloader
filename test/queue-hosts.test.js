@@ -97,8 +97,8 @@ test('speed change restarts all hosts and shutdown waits for both', async (t) =>
   assert.equal(getJob(b).status, 'paused');
 });
 
-test('retry backoff and limits are independent across hosts', async (t) => {
-  const { queue, runs } = setup(t, { retryBackoffMs: 20, maxRetries: 1 });
+test('retry backoff remains independent across hosts', async (t) => {
+  const { queue, runs } = setup(t, { retryBackoffMs: 20 });
   const a = job();
   const b = job(remote.id);
   queue.pump();
@@ -112,7 +112,11 @@ test('retry backoff and limits are independent across hosts', async (t) => {
   assert.equal(runs[2].file.job_id, b);
   runs[2].finish({ ok: false, error: 'network' });
   await tick();
-  assert.match(getJob(b).error, /retry limit: 1/);
+  assert.notEqual(getJob(b).status, 'failed');
+  assert.equal(getJob(b).error, null);
+  await sleep(80);
+  assert.equal(runs.length, 4);
+  assert.equal(runs[3].file.job_id, b);
   assert.equal(getJob(a).status, 'paused');
   assert.equal(listFiles(a)[0].attempts, 1);
 });
