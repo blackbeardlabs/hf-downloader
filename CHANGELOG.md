@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.6 - 2026-12-29
+
+### Fixed
+
+- Opened README links from the Electron desktop app in the system browser, blocked in-window navigation away from the local server origin, and limited link opening to `http:`/`https:` URLs in both the Electron and web clients.
+
 ## 1.4.5 - 2026-12-29
 
 ### Fixed

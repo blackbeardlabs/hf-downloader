@@ -1,6 +1,7 @@
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, shell } = require('electron');
+const { isAllowedExternalUrl, isSameOriginUrl } = require('./navigation');
 
 let serverHandle = null;
 let mainWindow = null;
@@ -15,7 +16,14 @@ function log(message) {
   }
 }
 
+function openExternalUrl(url) {
+  shell.openExternal(url).catch((error) => {
+    log(`openExternal failed for ${url}: ${error.message}`);
+  });
+}
+
 function createWindow(url) {
+  const appOrigin = new URL(url).origin;
   log(`creating window for ${url}`);
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -26,6 +34,21 @@ function createWindow(url) {
       contextIsolation: true,
       nodeIntegration: false
     }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
+    if (isAllowedExternalUrl(targetUrl)) {
+      openExternalUrl(targetUrl);
+    } else {
+      log(`blocked window open for unsupported URL: ${targetUrl}`);
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    if (isSameOriginUrl(targetUrl, appOrigin)) return;
+    event.preventDefault();
+    log(`blocked navigation to ${targetUrl}`);
   });
 
   mainWindow.webContents.on('did-fail-load', (event, code, description, failedUrl) => {

@@ -29,7 +29,7 @@
     - Ensure General File Downloader (`url_list`) jobs targeting third-party hosts never receive the stored HF token.
     - Add tests covering HF URLs, subdomains, HTTP downgrade attempts, and third-party URLs.
 
-- [ ] **[High] Route Electron README links to the system browser and enforce URL scheme validation** *(Review 1.4)*
+- [x] **[High] Route Electron README links to the system browser and enforce URL scheme validation** *(Review 1.4)*
   - **Files:** `electron/main.js:18-48`, `public/app.js:763-772`
   - **Tasks:**
     - Add `mainWindow.webContents.setWindowOpenHandler` in `electron/main.js` allowing only `http:` / `https:` URLs via `shell.openExternal(url)` and returning `{ action: 'deny' }`.

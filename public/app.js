@@ -739,6 +739,15 @@ function closeReadme() {
   readmeModalEl.classList.add('hidden');
 }
 
+function isAllowedExternalUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 async function openReadme(modelId) {
   try {
     const { model } = await api(`/api/models/${modelId}`);
@@ -751,6 +760,10 @@ async function openReadme(modelId) {
       link.addEventListener('click', (event) => {
         event.preventDefault();
         const url = link.href;
+        if (!isAllowedExternalUrl(url)) {
+          showToast('Only http:// and https:// links can be opened', 'error');
+          return;
+        }
         if (confirm(`Open this link in your browser?\n\n${url}`)) {
           window.open(url, '_blank');
         }
