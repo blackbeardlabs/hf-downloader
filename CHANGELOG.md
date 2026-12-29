@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.6.3 - 2026-12-29
+
+### Changed
+
+- Reworked dashboard polling to use self-scheduling timeouts with in-flight guards, pause while the tab is hidden, refresh `/api/health` only on startup or after reconnecting, and remove duplicate listeners on the model filter selects.
+
 ## 1.6.2 - 2026-12-29
 
 ### Changed

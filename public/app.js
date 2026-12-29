@@ -53,6 +53,12 @@ let currentExportModels = [];
 let primaryModelsRoot = '';
 let modelRootsLoaded = false;
 const recentToasts = new Map();
+let healthConnected = false;
+let pollTimer = null;
+let pollInFlight = false;
+let scanTimer = null;
+let scanPollInFlight = false;
+const POLL_INTERVAL_MS = 2000;
 
 function persistForm(form, key) {
   form.addEventListener('input', () => {
@@ -1117,36 +1123,103 @@ function notifyJobStatusChanges(jobs) {
   didLoadJobsOnce = true;
 }
 
+async function refreshHealth() {
+  const health = await api('/api/health');
+  healthConnected = true;
+  healthEl.textContent = health.ok ? 'ready' : 'error';
+  healthEl.className = health.ok ? 'pill ok' : 'pill bad';
+  renderTokenStatus(health.hfToken);
+  renderAria2Status(health.aria2c);
+  return health;
+}
+
+async function refreshData() {
+  const { jobs } = await api('/api/jobs');
+  notifyJobStatusChanges(jobs);
+  renderJobs(jobs);
+  healthConnected = true;
+  healthEl.textContent = 'ready';
+  healthEl.className = 'pill ok';
+  if (selectedJobId) {
+    const selected = jobs.find((job) => job.id === selectedJobId);
+    if (!selected) {
+      selectedJobId = null;
+      localStorage.removeItem('selectedJobId');
+      selectedJobEl.textContent = 'Select a job';
+      filesEl.innerHTML = '';
+      return;
+    }
+    selectedJobEl.textContent = selected ? `${selected.name}${jobHostLabel(selected)} (${selected.status})` : 'Select a job';
+    const { files } = await api(`/api/jobs/${selectedJobId}/files`);
+    renderFiles(files);
+  }
+}
+
 async function refresh() {
   try {
-    const health = await api('/api/health');
-    healthEl.textContent = health.ok ? 'ready' : 'error';
-    healthEl.className = health.ok ? 'pill ok' : 'pill bad';
-    renderTokenStatus(health.hfToken);
-    renderAria2Status(health.aria2c);
-
-    const { jobs } = await api('/api/jobs');
-    notifyJobStatusChanges(jobs);
-    renderJobs(jobs);
-    if (selectedJobId) {
-      const selected = jobs.find((job) => job.id === selectedJobId);
-      if (!selected) {
-        selectedJobId = null;
-        localStorage.removeItem('selectedJobId');
-        selectedJobEl.textContent = 'Select a job';
-        filesEl.innerHTML = '';
-        return;
-      }
-      selectedJobEl.textContent = selected ? `${selected.name}${jobHostLabel(selected)} (${selected.status})` : 'Select a job';
-      const { files } = await api(`/api/jobs/${selectedJobId}/files`);
-      renderFiles(files);
-    }
+    if (!healthConnected) await refreshHealth();
+    await refreshData();
   } catch (error) {
+    healthConnected = false;
     healthEl.textContent = 'error';
     healthEl.className = 'pill bad';
     showMessage(error.message, 'error');
   }
 }
+
+async function poll() {
+  if (pollInFlight) return;
+  pollInFlight = true;
+  try {
+    await refresh();
+  } finally {
+    pollInFlight = false;
+  }
+}
+
+function scheduleRefresh() {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
+  if (document.hidden) return;
+  pollTimer = window.setTimeout(async () => {
+    pollTimer = null;
+    await poll();
+    scheduleRefresh();
+  }, POLL_INTERVAL_MS);
+}
+
+function scheduleModelScanRefresh() {
+  if (scanTimer) clearTimeout(scanTimer);
+  scanTimer = null;
+  if (document.hidden) return;
+  scanTimer = window.setTimeout(async () => {
+    scanTimer = null;
+    if (!modelsModalEl.classList.contains('hidden') && !scanPollInFlight) {
+      scanPollInFlight = true;
+      try {
+        await refreshModelScanStatus();
+      } catch (error) {
+        showMessage(error.message, 'error');
+      } finally {
+        scanPollInFlight = false;
+      }
+    }
+    scheduleModelScanRefresh();
+  }, POLL_INTERVAL_MS);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (pollTimer) clearTimeout(pollTimer);
+    if (scanTimer) clearTimeout(scanTimer);
+    pollTimer = null;
+    scanTimer = null;
+    return;
+  }
+  poll();
+  scheduleRefresh();
+  scheduleModelScanRefresh();
+});
 
 document.querySelector('#hf-preview').addEventListener('click', async () => {
   try {
@@ -1223,19 +1296,15 @@ settingsForm.addEventListener('submit', async (event) => {
   }
 });
 
-[modelSearchEl, modelDomainEl, modelFormatEl].forEach((input) => {
-  input.addEventListener('input', () => {
+modelSearchEl.addEventListener('input', () => {
+  refreshModels().catch((error) => showMessage(error.message, 'error'));
+});
+
+for (const select of [modelDomainEl, modelFormatEl]) {
+  select.addEventListener('change', () => {
     refreshModels().catch((error) => showMessage(error.message, 'error'));
   });
-});
-
-modelDomainEl.addEventListener('change', () => {
-  refreshModels().catch((error) => showMessage(error.message, 'error'));
-});
-
-modelFormatEl.addEventListener('change', () => {
-  refreshModels().catch((error) => showMessage(error.message, 'error'));
-});
+}
 
 modelShowIgnoredEl.addEventListener('change', () => {
   refreshModels().catch((error) => showMessage(error.message, 'error'));
@@ -1532,10 +1601,6 @@ refreshTokenStatus()
   })
   .catch(() => {});
 refreshModelRoots().catch(() => {});
-refresh();
-setInterval(refresh, 2000);
-setInterval(() => {
-  if (!modelsModalEl.classList.contains('hidden')) {
-    refreshModelScanStatus().catch((error) => showMessage(error.message, 'error'));
-  }
-}, 2000);
+poll();
+scheduleRefresh();
+scheduleModelScanRefresh();

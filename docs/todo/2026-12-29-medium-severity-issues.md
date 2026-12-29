@@ -85,7 +85,7 @@
     - Add indexes on `files(job_id, status)`, `jobs(status)`, and `model_index(ignored, domain, format)`.
     - Set `db.pragma('busy_timeout = 5000')` to reduce transient lock failures.
 
-- [ ] **[Medium] Make UI polling visibility-aware and non-overlapping** *(Review 3.6)*
+- [x] **[Medium] Make UI polling visibility-aware and non-overlapping** *(Review 3.6)*
   - **Files:** `public/app.js`
   - **Tasks:**
     - Replace `setInterval(refresh, 2000)` with a self-scheduling `setTimeout` loop guarded by an in-flight flag so slow requests cannot overlap.
