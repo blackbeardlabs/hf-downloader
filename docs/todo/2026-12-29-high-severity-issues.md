@@ -59,7 +59,7 @@
     - Add exponential retry backoff and a max-retry cap before failing the file and job instead of calling `setImmediate(() => this.pump())` in a tight loop.
     - Add unit tests for terminal failures and retry backoff/limits.
 
-- [ ] **[High] Fix Pause → immediate Resume race condition** *(Review 2.4)*
+- [x] **[High] Fix Pause → immediate Resume race condition** *(Review 2.4)*
   - **Files:** `queue.js:40-77`, `queue.js:194-202`
   - **Tasks:**
     - Handle `startJob(jobId)` when `this.active` belongs to the same `jobId` but is currently exiting with `reason === 'paused'` (convert intent to resume/restart instead of returning early while `aria2c` is dying).

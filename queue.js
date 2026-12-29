@@ -73,6 +73,12 @@ class DownloadQueue {
     if (job.status === 'cancelled') throw new Error('cancelled jobs cannot be started');
     if (this.shuttingDown) throw new Error('Server is shutting down');
     if (this.active && this.active.jobId === nextJobId) {
+      if (this.active.reason === 'paused' || this.active.reason === 'resume') {
+        this.preferredJobId = nextJobId;
+        this.active.reason = 'resume';
+        updateJob(nextJobId, { status: 'queued', error: null });
+        return;
+      }
       updateJob(nextJobId, { status: 'running', error: null });
       return;
     }
@@ -304,6 +310,15 @@ class DownloadQueue {
         this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
         updateFile(file.id, { status: 'paused' });
         updateJob(job.id, { status: 'paused', error: null });
+        return;
+      }
+
+      if (active && active.reason === 'resume') {
+        this.monitor.stop();
+        this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+        markQueuedFiles(job.id);
+        updateJob(job.id, { status: 'queued', error: null });
+        setImmediate(() => this.pump());
         return;
       }
 

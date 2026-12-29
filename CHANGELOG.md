@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.10 - 2026-12-29
+
+### Fixed
+
+- Fixed a pause/resume race where resuming a job before the exiting `aria2c` process closed would leave the job paused; resume now waits for the process to finish exiting and restarts the download.
+
 ## 1.4.9 - 2026-12-29
 
 ### Fixed
