@@ -11,8 +11,14 @@ const file = {
 
 test('aria2 arguments omit the speed cap when downloads are unlimited', () => {
   const args = buildAria2Args(file, { maxDownloadSpeed: '0', lowestSpeedLimit: '50K' });
+  assert.equal(args.includes('--file-allocation=none'), true);
   assert.equal(args.includes('--max-download-limit=0'), false);
   assert.equal(args.includes('--lowest-speed-limit=50K'), true);
+});
+
+test('aria2 arguments allow overriding file allocation method', () => {
+  const args = buildAria2Args(file, { fileAllocation: 'trunc' });
+  assert.equal(args.includes('--file-allocation=trunc'), true);
 });
 
 test('aria2 arguments apply the speed cap and preserve a lower built-in cutoff', () => {

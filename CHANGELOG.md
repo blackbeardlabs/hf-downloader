@@ -4,6 +4,13 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.2 - 2026-12-29
+
+### Fixed
+
+- Disabled `aria2c` file preallocation (`--file-allocation=none`) so large downloads start transferring immediately on ExFAT and external drives instead of stalling while zero-filling the target file.
+- Preserved exact known file sizes (such as sizes returned by the Hugging Face API) during downloads instead of overwriting them with `aria2c`'s coarse rounded totals (for example `33GiB`).
+
 ## 1.4.1 - 2026-10-05
 
 ### Fixed

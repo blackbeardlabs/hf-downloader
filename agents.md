@@ -54,6 +54,17 @@ If the previous version commit is already on `origin/main`, changes made after t
 - Run relevant tests and `git diff --check` before committing, then confirm the worktree state after the commit.
 - Use a concise commit message that describes the completed update.
 
+## Documentation & Review Files
+
+- Store project documentation under `docs/` and codebase or architecture reviews under `docs/review/`.
+- Prefix review documents and other dated reports with the local ISO date in `YYYY-MM-DD-` format followed by a short kebab-case slug:
+
+```txt
+docs/review/2026-12-29-app-wide-review.md
+```
+
+- Keep previous dated reviews intact when running a new review; create a new dated file instead (append a suffix such as `-2` if creating multiple distinct reviews on the same date).
+
 ## Packaging Notes
 
 - This app uses native `better-sqlite3`; do not assume cross-built Electron artifacts work across OSes.

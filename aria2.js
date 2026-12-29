@@ -105,6 +105,7 @@ function buildAria2Args(file, options = {}, token = '') {
     : lowestSpeedLimit;
   const args = [
     '-c',
+    `--file-allocation=${options.fileAllocation || 'none'}`,
     '--summary-interval=1',
     '--auto-file-renaming=false',
     '--allow-overwrite=true',

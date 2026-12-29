@@ -22,6 +22,13 @@ function finalFileSize(file) {
   }
 }
 
+function resolveReportedFileSize(existingSize, reportedSize) {
+  if (!Number.isFinite(reportedSize) || reportedSize <= 0) return null;
+  if (!existingSize || existingSize <= 0) return reportedSize;
+  if (existingSize <= 1024 && reportedSize > existingSize) return reportedSize;
+  return null;
+}
+
 class DownloadQueue {
   constructor(options) {
     this.options = options;
@@ -169,6 +176,7 @@ class DownloadQueue {
     this.monitor.start(job.id, file.id);
 
     const policy = this.options.getPolicy();
+    let knownSize = file.size;
     const { child, promise } = runAria2(file, {
       ...this.options,
       maxDownloadSpeed: policy.maxDownloadSpeed,
@@ -182,8 +190,10 @@ class DownloadQueue {
         };
         const updates = {};
         if (Number.isFinite(progress.downloaded)) updates.downloaded = progress.downloaded;
-        if (Number.isFinite(progress.size) && (!file.size || progress.size >= file.size * 0.8)) {
-          updates.size = progress.size;
+        const nextSize = resolveReportedFileSize(knownSize, progress.size);
+        if (nextSize !== null) {
+          knownSize = nextSize;
+          updates.size = nextSize;
         }
         if (Object.keys(updates).length) updateFile(file.id, updates);
         this.monitor.record(progress.speedBps || 0, this.options.getPolicy());
@@ -274,5 +284,6 @@ class DownloadQueue {
 }
 
 module.exports = {
-  DownloadQueue
+  DownloadQueue,
+  resolveReportedFileSize
 };
