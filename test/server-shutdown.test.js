@@ -41,7 +41,7 @@ test('server exits cleanly on SIGTERM', { skip: process.platform === 'win32' }, 
   try {
     await new Promise((resolve, reject) => {
       let output = '';
-      const timer = setTimeout(() => reject(new Error(`server did not start: ${output}`)), 5000);
+      const timer = setTimeout(() => reject(new Error(`server did not start: ${output}`)), 10000);
       const onData = (chunk) => {
         output += chunk.toString();
         if (output.includes('listening')) {

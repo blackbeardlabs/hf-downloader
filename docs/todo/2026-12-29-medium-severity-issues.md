@@ -31,7 +31,7 @@
     - Replace the truthy speed fallback with `Number.isFinite(progress.speedBps) ? progress.speedBps : this.progress.speedBps || 0` so `0 B/s` updates the displayed speed instead of refreshing the old value.
     - Add a unit test covering a stalled `DL:0B` progress update.
 
-- [ ] **[Medium] Cap `aria2c` stdout and stderr buffers** *(Review 2.7)*
+- [x] **[Medium] Cap `aria2c` stdout and stderr buffers** *(Review 2.7)*
   - **Files:** `aria2.js`
   - **Tasks:**
     - Replace `stdout += text.slice(-4000)` and the stderr equivalent with total-length caps such as `(stdout + text).slice(-4000)` and `(stderr + masked).slice(-4000)`.

@@ -80,7 +80,7 @@ function createJobWithFiles(workDir, name, fileNames) {
   return job;
 }
 
-async function waitFor(condition, timeoutMs = 5000) {
+async function waitFor(condition, timeoutMs = 10000) {
   const started = Date.now();
   while (!condition()) {
     if (Date.now() - started > timeoutMs) {

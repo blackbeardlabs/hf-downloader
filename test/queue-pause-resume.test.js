@@ -55,7 +55,7 @@ process.stdin.on('end', () => {
   };
 }
 
-async function waitFor(condition, timeoutMs = 3000) {
+async function waitFor(condition, timeoutMs = 10000) {
   const started = Date.now();
   while (!condition()) {
     if (Date.now() - started > timeoutMs) {

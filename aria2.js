@@ -2,9 +2,15 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const { getAria2Binary } = require('./system');
 
+const OUTPUT_BUFFER_LIMIT = 4000;
+
 function maskToken(text, token) {
   if (!text || !token) return text || '';
   return String(text).split(token).join('[HF_TOKEN]');
+}
+
+function appendToOutputBuffer(buffer, chunk, limit = OUTPUT_BUFFER_LIMIT) {
+  return `${buffer}${chunk}`.slice(-limit);
 }
 
 function unitToBytes(value, unit) {
@@ -249,11 +255,11 @@ function runAria2(file, options = {}) {
     if (progress && typeof options.onProgress === 'function') {
       options.onProgress(progress);
     }
-    stdout += text.slice(-4000);
+    stdout = appendToOutputBuffer(stdout, text);
   });
 
   child.stderr.on('data', (chunk) => {
-    stderr += maskToken(chunk.toString(), token).slice(-4000);
+    stderr = appendToOutputBuffer(stderr, maskToken(chunk.toString(), token));
   });
 
   const promise = new Promise((resolve) => {
@@ -286,6 +292,7 @@ module.exports = {
   isHuggingFaceHttpsUrl,
   speedLimitToBytes,
   maskToken,
+  appendToOutputBuffer,
   parseAria2Progress,
   classifyDownloadFailure
 };

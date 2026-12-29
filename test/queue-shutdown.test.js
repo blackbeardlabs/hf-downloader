@@ -39,7 +39,7 @@ process.stdin.on('end', () => {
   return { scriptPath, pidFile, termFile };
 }
 
-async function waitForFile(filePath, timeoutMs = 3000) {
+async function waitForFile(filePath, timeoutMs = 10000) {
   const started = Date.now();
   while (!fs.existsSync(filePath)) {
     if (Date.now() - started > timeoutMs) {

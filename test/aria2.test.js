@@ -10,7 +10,8 @@ const {
   isHuggingFaceHttpsUrl,
   runAria2,
   classifyDownloadFailure,
-  parseAria2Progress
+  parseAria2Progress,
+  appendToOutputBuffer
 } = require('../aria2');
 
 const file = {
@@ -153,6 +154,16 @@ test('aria2 stdin input restricts the auth header to Hugging Face HTTPS hosts', 
 test('aria2 stdin input omits the auth header when no token is configured', () => {
   const input = buildAria2Input(file, '');
   assert.equal(input, `${file.url}\n  out=${file.output_name}\n`);
+});
+
+test('aria2 output buffers keep only the capped tail across many chunks', () => {
+  let buffer = '';
+  for (let index = 0; index < 500; index += 1) {
+    buffer = appendToOutputBuffer(buffer, `chunk-${index}:${'x'.repeat(50)}\n`);
+  }
+  assert.equal(buffer.length, 4000);
+  assert.equal(buffer.endsWith('chunk-499:' + 'x'.repeat(50) + '\n'), true);
+  assert.equal(appendToOutputBuffer('abcdef', 'ghij', 5), 'fghij');
 });
 
 test('aria2 parses a stalled DL:0B progress line as zero speed', () => {

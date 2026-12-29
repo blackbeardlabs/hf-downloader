@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.17 - 2026-12-29
+
+### Fixed
+
+- Capped the retained `aria2c` stdout/stderr tail buffers at 4,000 characters so long-running downloads no longer grow memory without bound.
+
 ## 1.4.16 - 2026-12-29
 
 ### Fixed
