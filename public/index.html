@@ -128,10 +128,10 @@
       </section>
     </main>
 
-    <div id="hf-preview-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div id="hf-preview-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="hf-preview-title">
       <div class="modal-panel">
         <div class="modal-head">
-          <h2>Repo Files</h2>
+          <h2 id="hf-preview-title">Repo Files</h2>
           <button type="button" data-action="close-hf-preview">Close</button>
         </div>
         <div id="hf-file-tools" class="file-tools">
@@ -150,10 +150,10 @@
     </div>
 
     <form id="host-form"></form>
-    <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <form id="settings-form" class="modal-panel">
         <div class="modal-head">
-          <h2>Download Settings</h2>
+          <h2 id="settings-title">Download Settings</h2>
           <button type="button" data-action="close-settings">Close</button>
         </div>
 
@@ -239,10 +239,10 @@
       </form>
     </div>
 
-    <div id="models-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div id="models-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="models-title">
       <div class="modal-panel wide-modal">
         <div class="modal-head">
-          <h2>Model Index</h2>
+          <h2 id="models-title">Model Index</h2>
           <span id="model-count" class="modal-count">0 models</span>
         </div>
         <div class="model-tools">
@@ -278,14 +278,14 @@
           <table class="models-table">
             <thead>
               <tr>
-                <th data-sort="name">Name <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
-                <th data-sort="domain">Domain <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
-                <th data-sort="format">Format <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
-                <th data-sort="architecture">Arch <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
-                <th data-sort="creator">Creator <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
-                <th data-sort="quant">Quant <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
-                <th data-sort="precision">Precision <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
-                <th data-sort="size_bytes">Size <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="name" tabindex="0" aria-sort="none">Name <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="domain" tabindex="0" aria-sort="none">Domain <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="format" tabindex="0" aria-sort="none">Format <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="architecture" tabindex="0" aria-sort="none">Arch <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="creator" tabindex="0" aria-sort="none">Creator <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="quant" tabindex="0" aria-sort="none">Quant <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="precision" tabindex="0" aria-sort="none">Precision <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
+                <th data-sort="size_bytes" tabindex="0" aria-sort="none">Size <span class="sort-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span></th>
               </tr>
             </thead>
             <tbody id="models"></tbody>
@@ -297,7 +297,7 @@
       </div>
     </div>
 
-    <div id="model-readme-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div id="model-readme-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="model-readme-title">
       <div class="modal-panel readme-modal-panel">
         <div class="modal-head">
           <h2 id="model-readme-title">README</h2>
@@ -309,10 +309,10 @@
       </div>
     </div>
 
-    <div id="model-export-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div id="model-export-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="model-export-title">
       <div class="modal-panel export-modal-panel">
         <div class="modal-head">
-          <h2>Export Models</h2>
+          <h2 id="model-export-title">Export Models</h2>
           <span id="model-export-count" class="modal-count">0 selected</span>
         </div>
         <div class="export-tools">

@@ -52,6 +52,8 @@ let selectedJobId = Number(localStorage.getItem('selectedJobId')) || null;
 let currentJobs = [];
 let currentFiles = [];
 let confirmResolver = null;
+let hfPreviewFieldKey = '';
+const modalPreviousFocus = new WeakMap();
 let hfPreviewFiles = [];
 let settingsDefaults = null;
 let seenJobStatuses = new Map();
@@ -839,6 +841,39 @@ function initResizableModals() {
   });
 }
 
+function focusableElements(container) {
+  return [...container.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.disabled && !element.hidden && element.getClientRects().length > 0);
+}
+
+function visibleModals() {
+  return [...document.querySelectorAll('.modal')].filter((modal) => !modal.classList.contains('hidden'));
+}
+
+function topModal() {
+  return visibleModals().at(-1) || null;
+}
+
+function openModal(modal, initialFocus = null) {
+  if (!modal) return;
+  const focusTarget = initialFocus || modal.querySelector('[autofocus], button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
+  if (!modal.classList.contains('hidden')) {
+    focusTarget?.focus?.();
+    return;
+  }
+  modalPreviousFocus.set(modal, document.activeElement);
+  modal.classList.remove('hidden');
+  (focusTarget || modal).focus?.();
+}
+
+function closeModal(modal) {
+  if (!modal || modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+  const previous = modalPreviousFocus.get(modal);
+  modalPreviousFocus.delete(modal);
+  if (previous?.isConnected && typeof previous.focus === 'function') previous.focus();
+}
+
 function hfPayloadFromForm() {
   const form = new FormData(hfForm);
   const payload = Object.fromEntries(form.entries());
@@ -854,6 +889,7 @@ function selectedHfFiles() {
 
 function renderHfPreview(files) {
   hfPreviewFiles = files;
+  hfPreviewFieldKey = hfPreviewFieldsKey();
   hfFileFilterEl.value = '';
   hfFileCountEl.textContent = `${files.length} files loaded, ${files.length} selected`;
   hfFilesEl.innerHTML = files.map((file) => `
@@ -863,7 +899,7 @@ function renderHfPreview(files) {
       <small>${file.size ? bytes(file.size) : ''}</small>
     </label>
   `).join('');
-  hfPreviewModalEl.classList.remove('hidden');
+  openModal(hfPreviewModalEl);
 }
 
 function updateHfSelectionCount() {
@@ -952,40 +988,39 @@ async function openSettings() {
   settingsDefaults = policyData.defaults;
   fillSettingsForm(policyData.policy);
   fillModelRoots(rootsData.roots);
-  settingsModalEl.classList.remove('hidden');
+  openModal(settingsModalEl);
   await loadHosts();
 }
 
 function closeSettings() {
-  settingsModalEl.classList.add('hidden');
+  closeModal(settingsModalEl);
 }
 
 function closeHfPreview() {
-  hfPreviewModalEl.classList.add('hidden');
+  closeModal(hfPreviewModalEl);
 }
 
 function closeModels() {
-  modelsModalEl.classList.add('hidden');
+  closeModal(modelsModalEl);
 }
 
 function closeModelExport() {
-  modelExportModalEl.classList.add('hidden');
+  closeModal(modelExportModalEl);
 }
 
 function closeReadme() {
-  readmeModalEl.classList.add('hidden');
+  closeModal(readmeModalEl);
 }
 
 function closeErrorDetail() {
-  errorModalEl.classList.add('hidden');
+  closeModal(errorModalEl);
 }
 
 function showErrorDetail(file) {
   if (!errorModalEl || !file?.last_error) return;
   errorTitleEl.textContent = file.relative_path ? `Error details: ${file.relative_path}` : 'Error details';
   errorDetailTextEl.textContent = file.last_error;
-  errorModalEl.classList.remove('hidden');
-  errorModalEl.querySelector('[data-action="copy-error"]')?.focus();
+  openModal(errorModalEl, errorModalEl.querySelector('[data-action="copy-error"]'));
 }
 
 async function copyErrorDetail() {
@@ -1011,7 +1046,7 @@ function resolveConfirmation(confirmed) {
   if (!confirmResolver) return;
   const resolve = confirmResolver;
   confirmResolver = null;
-  confirmModalEl.classList.add('hidden');
+  closeModal(confirmModalEl);
   resolve(confirmed);
 }
 
@@ -1021,8 +1056,7 @@ function askConfirmation({ title, message, confirmLabel = 'Confirm' }) {
   confirmTitleEl.textContent = title;
   confirmMessageEl.textContent = message;
   confirmOkBtn.textContent = confirmLabel;
-  confirmModalEl.classList.remove('hidden');
-  confirmOkBtn.focus();
+  openModal(confirmModalEl, confirmOkBtn);
   return new Promise((resolve) => {
     confirmResolver = resolve;
   });
@@ -1042,7 +1076,7 @@ async function openReadme(modelId) {
     const { model } = await api(`/api/models/${modelId}`);
     readmeTitleEl.textContent = model.name;
     readmeBodyEl.innerHTML = '<div class="loading">Loading…</div>';
-    readmeModalEl.classList.remove('hidden');
+    openModal(readmeModalEl);
     const { content } = await api(`/api/models/${modelId}/readme`);
     readmeBodyEl.innerHTML = DOMPurify.sanitize(marked.parse(content));
     readmeBodyEl.querySelectorAll('a').forEach((link) => {
@@ -1070,7 +1104,7 @@ async function openReadme(modelId) {
 }
 
 async function openModels() {
-  modelsModalEl.classList.remove('hidden');
+  openModal(modelsModalEl);
   await Promise.all([refreshModels(), refreshModelScanStatus()]);
 }
 
@@ -1102,7 +1136,7 @@ function openModelExport() {
     </label>
   `).join('');
   updateModelExportText();
-  modelExportModalEl.classList.remove('hidden');
+  openModal(modelExportModalEl);
 }
 
 async function saveModelExport() {
@@ -1154,11 +1188,22 @@ async function saveModelExport() {
   closeModelExport();
 }
 
+function hfPreviewFieldsKey() {
+  return JSON.stringify([
+    hfForm.elements.repoId.value,
+    hfForm.elements.repoType.value,
+    hfForm.elements.revision.value,
+    hfForm.elements.include.value,
+    hfForm.elements.exclude.value
+  ]);
+}
+
 function clearHfPreview() {
   hfPreviewFiles = [];
   hfFilesEl.innerHTML = '';
   hfFileFilterEl.value = '';
   hfFileCountEl.textContent = 'No files loaded';
+  hfPreviewFieldKey = hfPreviewFieldsKey();
 }
 
 function renderModels(models) {
@@ -1166,6 +1211,7 @@ function renderModels(models) {
     const active = th.dataset.sort === modelSort.key;
     th.classList.toggle('sorted', active);
     th.dataset.direction = active ? modelSort.direction : '';
+    th.setAttribute('aria-sort', active ? (modelSort.direction === 'asc' ? 'ascending' : 'descending') : 'none');
   });
 
   const sorted = sortedModels(models);
@@ -1186,9 +1232,10 @@ function renderModels(models) {
       ? '<i class="fa-solid fa-xmark" title="Ignored"></i>'
       : '<i class="fa-solid fa-check" title="Included"></i>';
     const toggleAction = ignored ? 'unignore-model' : 'ignore-model';
+    const toggleLabel = ignored ? 'Unignore model' : 'Ignore model';
     return `
     <tr class="${ignored ? 'ignored-model' : ''}">
-      <td class="cell-name"><span class="model-name-wrap">${nameHtml}${folderButton}<button class="model-ignore-btn" data-action="${toggleAction}" data-id="${model.id}" type="button">${toggleIcon}</button></span></td>
+      <td class="cell-name"><span class="model-name-wrap">${nameHtml}${folderButton}<button class="model-ignore-btn" data-action="${toggleAction}" data-id="${model.id}" type="button" title="${toggleLabel}" aria-label="${toggleLabel}">${toggleIcon}</button></span></td>
       <td><span class="status ${ignored ? 'cancelled' : 'queued'}">${escapeHtml(model.domain)}</span></td>
       <td>${truncateText(model.format)}</td>
       <td>${model.architecture ? truncateText(model.architecture) : modelMeta(model.architecture)}</td>
@@ -1421,8 +1468,11 @@ persistForm(document.querySelector('#url-form'), 'urlFormDraft');
 document.querySelectorAll('table.jobs-table, table.files-table, table.models-table').forEach(initResizableTable);
 initResizableModals();
 updateHfTargetDir();
-hfForm.addEventListener('input', () => {
+const HF_PREVIEW_FIELDS = new Set(['repoId', 'repoType', 'revision', 'include', 'exclude']);
+hfForm.addEventListener('input', (event) => {
   updateHfTargetDir();
+  if (!HF_PREVIEW_FIELDS.has(event.target?.name)) return;
+  if (hfPreviewFieldsKey() === hfPreviewFieldKey) return;
   clearHfPreview();
 });
 
@@ -1480,6 +1530,14 @@ document.querySelector('.models-table thead').addEventListener('click', (event) 
     direction: modelSort.key === key && modelSort.direction === 'asc' ? 'desc' : 'asc'
   };
   renderModels(currentModels);
+});
+
+document.querySelector('.models-table thead').addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const header = event.target.closest('th[data-sort]');
+  if (!header) return;
+  event.preventDefault();
+  header.click();
 });
 
 modelExportListEl.addEventListener('change', (event) => {
@@ -1860,6 +1918,40 @@ document.addEventListener('keydown', (event) => {
     closeSettings();
   }
 });
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  const modal = topModal();
+  if (!modal) return;
+  const items = focusableElements(modal);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey) {
+    if (document.activeElement === first || !modal.contains(document.activeElement)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (document.activeElement === last || !modal.contains(document.activeElement)) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
+const modalDismissHandlers = new Map([
+  [hfPreviewModalEl, closeHfPreview],
+  [settingsModalEl, closeSettings],
+  [modelsModalEl, closeModels],
+  [readmeModalEl, closeReadme],
+  [modelExportModalEl, closeModelExport],
+  [confirmModalEl, () => resolveConfirmation(false)],
+  [errorModalEl, closeErrorDetail]
+]);
+for (const [modal, dismiss] of modalDismissHandlers) {
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) dismiss();
+  });
+}
 
 refreshTokenStatus()
   .then((status) => {

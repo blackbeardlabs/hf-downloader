@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.1 - 2026-12-30
+
+### Changed
+
+- Improved accessibility: modals now expose labelled headings, trap and restore focus, and close on backdrop click; model sort headers are keyboard accessible with `aria-sort` state; model action buttons have labels; and the Hugging Face preview is only cleared when repository fields actually change.
+
 ## 1.8.0 - 2026-12-30
 
 ### Added

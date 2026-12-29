@@ -125,7 +125,7 @@
     - Parse and expose sub-statuses such as `connecting`, `downloading`, `retrying`, and `allocating` from `aria2c` output instead of showing only `downloading`.
     - Allow opening a readable, copyable error-detail modal for multi-line errors instead of truncating them in the `Last error` cell.
 
-- [ ] **[Medium] Improve accessibility and modal ergonomics** *(Review 4.5)*
+- [x] **[Medium] Improve accessibility and modal ergonomics** *(Review 4.5)*
   - **Files:** `public/index.html`, `public/app.js`
   - **Tasks:**
     - Add `aria-labelledby`, focus management/trapping, and click-outside dismissal to modals.
