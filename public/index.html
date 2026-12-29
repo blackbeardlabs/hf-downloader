@@ -329,6 +329,19 @@
       </div>
     </div>
 
+    <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="modal-panel confirm-modal-panel">
+        <div class="modal-head">
+          <h2 id="confirm-title">Confirm action</h2>
+        </div>
+        <p id="confirm-message" class="confirm-message"></p>
+        <div class="modal-actions">
+          <button type="button" data-action="close-confirm">Cancel</button>
+          <button type="button" id="confirm-ok-btn" class="danger" data-action="confirm-ok">Confirm</button>
+        </div>
+      </div>
+    </div>
+
     <script src="/vendor/marked/marked.umd.js"></script>
     <script src="/vendor/dompurify/purify.min.js"></script>
     <script src="/app.js"></script>

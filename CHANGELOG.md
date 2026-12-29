@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.6.6 - 2026-12-29
+
+### Changed
+
+- Deleting a job or cancelling an active/incomplete job now requires confirmation in an in-app modal.
+
 ## 1.6.5 - 2026-12-29
 
 ### Changed

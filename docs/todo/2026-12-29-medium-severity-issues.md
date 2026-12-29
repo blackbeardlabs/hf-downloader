@@ -108,7 +108,7 @@
   - **Tasks:**
     - Key rows by `job.id` / `file.id` and update changed cell values in place, or only re-render when the serialized row state actually changes so text selection and keyboard focus survive polling.
 
-- [ ] **[Medium] Confirm destructive job actions** *(Review 4.2)*
+- [x] **[Medium] Confirm destructive job actions** *(Review 4.2)*
   - **Files:** `public/app.js`, `public/index.html`
   - **Tasks:**
     - Prompt for confirmation before deleting a job or cancelling an active/incomplete job, ideally with an in-app modal rather than `window.confirm()`.

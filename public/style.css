@@ -314,6 +314,18 @@ button:disabled {
   position: relative;
 }
 
+.confirm-modal-panel {
+  min-height: 0;
+  width: min(440px, 100%);
+}
+
+.confirm-message {
+  color: #4a5561;
+  line-height: 1.5;
+  margin: 0;
+  padding: 16px;
+}
+
 .modal-resizer {
   bottom: 0;
   cursor: nwse-resize;

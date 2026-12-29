@@ -40,8 +40,14 @@ const modelShowIgnoredEl = document.querySelector('#model-show-ignored');
 const readmeModalEl = document.querySelector('#model-readme-modal');
 const readmeTitleEl = document.querySelector('#model-readme-title');
 const readmeBodyEl = document.querySelector('#model-readme-body');
+const confirmModalEl = document.querySelector('#confirm-modal');
+const confirmTitleEl = document.querySelector('#confirm-title');
+const confirmMessageEl = document.querySelector('#confirm-message');
+const confirmOkBtn = document.querySelector('#confirm-ok-btn');
 
 let selectedJobId = Number(localStorage.getItem('selectedJobId')) || null;
+let currentJobs = [];
+let confirmResolver = null;
 let hfPreviewFiles = [];
 let settingsDefaults = null;
 let seenJobStatuses = new Map();
@@ -953,6 +959,27 @@ function closeReadme() {
   readmeModalEl.classList.add('hidden');
 }
 
+function resolveConfirmation(confirmed) {
+  if (!confirmResolver) return;
+  const resolve = confirmResolver;
+  confirmResolver = null;
+  confirmModalEl.classList.add('hidden');
+  resolve(confirmed);
+}
+
+function askConfirmation({ title, message, confirmLabel = 'Confirm' }) {
+  if (!confirmModalEl) return Promise.resolve(false);
+  if (confirmResolver) resolveConfirmation(false);
+  confirmTitleEl.textContent = title;
+  confirmMessageEl.textContent = message;
+  confirmOkBtn.textContent = confirmLabel;
+  confirmModalEl.classList.remove('hidden');
+  confirmOkBtn.focus();
+  return new Promise((resolve) => {
+    confirmResolver = resolve;
+  });
+}
+
 function isAllowedExternalUrl(value) {
   try {
     const parsed = new URL(value);
@@ -1215,6 +1242,7 @@ async function refreshHealth() {
 
 async function refreshData() {
   const { jobs } = await api('/api/jobs');
+  currentJobs = jobs;
   notifyJobStatusChanges(jobs);
   renderJobs(jobs);
   healthConnected = true;
@@ -1436,6 +1464,11 @@ document.addEventListener('click', async (event) => {
   const action = target.dataset.action;
   const id = Number(target.dataset.id);
 
+  if (action === 'confirm-ok' || action === 'close-confirm') {
+    resolveConfirmation(action === 'confirm-ok');
+    return;
+  }
+
   if (action === 'open-models') {
     try {
       await openModels();
@@ -1619,6 +1652,26 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  if (action === 'delete' || action === 'cancel') {
+    const job = currentJobs.find((item) => item.id === id);
+    const name = job?.name || `job #${id}`;
+    if (action === 'delete') {
+      const confirmed = await askConfirmation({
+        title: 'Delete job',
+        message: `Delete "${name}" and its file history? Downloaded files on disk will not be deleted.`,
+        confirmLabel: 'Delete'
+      });
+      if (!confirmed) return;
+    } else if (!job || !['completed', 'cancelled'].includes(job.status)) {
+      const confirmed = await askConfirmation({
+        title: 'Cancel job',
+        message: `Cancel "${name}"? Any active download will stop and each unfinished file will be paused.`,
+        confirmLabel: 'Cancel job'
+      });
+      if (!confirmed) return;
+    }
+  }
+
   try {
     const actionSuccess = {
       start: 'Job started',
@@ -1654,6 +1707,10 @@ document.addEventListener('click', async (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (!confirmModalEl.classList.contains('hidden')) {
+    resolveConfirmation(false);
+    return;
+  }
   if (!readmeModalEl.classList.contains('hidden')) {
     closeReadme();
     return;
