@@ -256,6 +256,8 @@ DELETE /api/jobs/:id
 GET    /api/jobs/:id/files
 ```
 
+`GET /api/system/aria2` returns the cached detection result; add `?refresh=1` to re-run `aria2c` detection after installing it manually.
+
 ## Electron Desktop App
 
 Electron support is included. The Electron main process starts the local Express server on an available localhost port, opens a BrowserWindow, and shuts the server down when the app exits.

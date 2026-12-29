@@ -36,6 +36,13 @@ function envWithPath(...dirs) {
 }
 
 let aria2BinaryCache = null;
+let aria2StatusCache = null;
+
+function clearAria2Caches() {
+  aria2BinaryCache = null;
+  aria2StatusCache = null;
+}
+
 function getAria2Binary() {
   if (aria2BinaryCache) return aria2BinaryCache;
   const command = process.platform === 'win32' ? 'aria2c.exe' : 'aria2c';
@@ -44,25 +51,32 @@ function getAria2Binary() {
   return found;
 }
 
-function checkAria2() {
+function checkAria2(options = {}) {
+  const refresh = options === true || Boolean(options?.refresh);
+  if (refresh) clearAria2Caches();
+  if (!refresh && aria2StatusCache) return aria2StatusCache;
+
   const command = process.platform === 'win32' ? 'aria2c.exe' : 'aria2c';
   const foundPath = resolveCommand(command) || resolveCommand('aria2c');
   if (!foundPath) {
-    return {
+    aria2StatusCache = {
       installed: false,
       platform: process.platform,
       command: installCommand()
     };
+    return aria2StatusCache;
   }
 
+  aria2BinaryCache = foundPath;
   const version = spawnSync(foundPath, ['--version'], { encoding: 'utf8' });
-  return {
+  aria2StatusCache = {
     installed: version.status === 0,
     platform: process.platform,
     path: foundPath,
     version: version.stdout ? version.stdout.split(/\r?\n/)[0] : '',
     command: installCommand()
   };
+  return aria2StatusCache;
 }
 
 function installCommand() {
@@ -81,7 +95,11 @@ async function installAria2() {
     if (!brew) {
       throw new Error('Homebrew was not found. Install Homebrew first, then run: brew install aria2');
     }
-    return runAndCollect(brew, ['install', 'aria2'], envWithPath(path.dirname(brew)));
+    try {
+      return await runAndCollect(brew, ['install', 'aria2'], envWithPath(path.dirname(brew)));
+    } finally {
+      checkAria2({ refresh: true });
+    }
   }
 
   if (process.platform === 'win32') {
@@ -89,23 +107,31 @@ async function installAria2() {
     if (!winget) {
       throw new Error('winget was not found. Install aria2 manually and make sure aria2c.exe is in PATH.');
     }
-    return runAndCollect(winget, ['install', 'aria2.aria2', '--accept-package-agreements', '--accept-source-agreements']);
+    try {
+      return await runAndCollect(winget, ['install', 'aria2.aria2', '--accept-package-agreements', '--accept-source-agreements']);
+    } finally {
+      checkAria2({ refresh: true });
+    }
   }
 
   const aptGet = resolveCommand('apt-get');
   if (aptGet) {
-    if (process.getuid && process.getuid() === 0) {
-      return await runSequence([
-        [aptGet, ['update']],
-        [aptGet, ['install', '-y', 'aria2']]
-      ]);
-    }
-    const pkexec = resolveCommand('pkexec');
-    if (pkexec) {
-      return await runSequence([
-        [pkexec, ['apt-get', 'update']],
-        [pkexec, ['apt-get', 'install', '-y', 'aria2']]
-      ]);
+    try {
+      if (process.getuid && process.getuid() === 0) {
+        return await runSequence([
+          [aptGet, ['update']],
+          [aptGet, ['install', '-y', 'aria2']]
+        ]);
+      }
+      const pkexec = resolveCommand('pkexec');
+      if (pkexec) {
+        return await runSequence([
+          [pkexec, ['apt-get', 'update']],
+          [pkexec, ['apt-get', 'install', '-y', 'aria2']]
+        ]);
+      }
+    } finally {
+      checkAria2({ refresh: true });
     }
     throw new Error('apt-get was found but pkexec is unavailable. Run manually: sudo apt update && sudo apt install aria2');
   }

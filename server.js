@@ -259,7 +259,8 @@ function createApp(queue, options = {}) {
   });
 
   app.get('/api/system/aria2', (req, res) => {
-    res.json(checkAria2());
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    res.json(checkAria2({ refresh }));
   });
 
   app.post('/api/system/aria2/install', asyncHandler(async (req, res) => {
@@ -570,6 +571,7 @@ function envNumber(name, fallback) {
 
 function startServer(options = {}) {
   resetInterruptedWork();
+  checkAria2();
 
   const queue = new DownloadQueue({
     getToken: getHFToken,

@@ -75,7 +75,7 @@
 
 ## Performance & Scalability
 
-- [ ] **[High] Cache `checkAria2()` instead of spawning `which` + `aria2c --version` every 2 seconds** *(Review 3.1)*
+- [x] **[High] Cache `checkAria2()` instead of spawning `which` + `aria2c --version` every 2 seconds** *(Review 3.1)*
   - **Files:** `system.js:36-64`, `server.js:204-214`, `public/app.js:972, 1390`
   - **Tasks:**
     - Cache `checkAria2()` result in `system.js` and refresh only on startup, after `installAria2()`, or on explicit refresh (`/api/system/aria2?refresh=1`).

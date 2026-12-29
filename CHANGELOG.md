@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.12 - 2026-12-29
+
+### Fixed
+
+- Cached `aria2c` detection in memory and refreshed it only at server startup, after an installer run, or when `/api/system/aria2?refresh=1` is requested, removing the synchronous `which` and `aria2c --version` subprocesses from the two-second `/api/health` polling loop.
+
 ## 1.4.11 - 2026-12-29
 
 ### Fixed
