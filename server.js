@@ -42,13 +42,14 @@ const {
   getPrimaryModelRoot
 } = require('./settings');
 const { scanModelRoots, getScanStatus } = require('./modelIndexer');
+const { badRequest, serviceUnavailable, sendError } = require('./errors');
 
 const PORT = Number(process.env.PORT || 3021);
 
 function ensureAria2() {
   const status = checkAria2();
   if (!status.installed) {
-    throw new Error('aria2c was not found. Install aria2 and make sure aria2c is available in PATH.');
+    throw serviceUnavailable('aria2c was not found. Install aria2 and make sure aria2c is available in PATH.');
   }
 }
 
@@ -180,7 +181,7 @@ function hfTargetDirFromRoot(repoId) {
   const targetDir = path.resolve(root, ...repoParts);
   const rootWithSep = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
   if (targetDir !== root && !targetDir.startsWith(rootWithSep)) {
-    throw new Error('HF target path escapes Models root');
+    throw badRequest('HF target path escapes Models root');
   }
   return targetDir;
 }
@@ -189,7 +190,7 @@ function hfTargetDirFromBody(body) {
   const root = getPrimaryModelRoot();
   if (root) return hfTargetDirFromRoot(body.repoId);
   if (body.targetDir) return assertSafeTargetDir(body.targetDir);
-  throw new Error('Set Models root in Settings before importing Hugging Face repos');
+  throw badRequest('Set Models root in Settings before importing Hugging Face repos');
 }
 
 function publicFile(file, queue) {
@@ -267,19 +268,19 @@ function saveDownloadPolicyForQueue(queue, input) {
 function sshFields(input = {}) {
   const { kind = 'ssh', ssh_host, ssh_port = 22, ssh_user = '', ssh_key = '' } = input;
   const name = typeof input.name === 'string' ? input.name.trim() : '';
-  if (kind !== 'ssh') throw new Error('Only SSH hosts can be configured');
-  if (!name || name.length > 64) throw new Error('Host name must be 1 to 64 characters');
+  if (kind !== 'ssh') throw badRequest('Only SSH hosts can be configured');
+  if (!name || name.length > 64) throw badRequest('Host name must be 1 to 64 characters');
   if (typeof ssh_host !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,252}$/.test(ssh_host)) {
-    throw new Error('A valid SSH host is required');
+    throw badRequest('A valid SSH host is required');
   }
   if (typeof ssh_user !== 'string' || !/^[A-Za-z0-9._@-]{0,64}$/.test(ssh_user)) {
-    throw new Error('Invalid SSH user');
+    throw badRequest('Invalid SSH user');
   }
   if (!Number.isInteger(ssh_port) || ssh_port < 1 || ssh_port > 65535) {
-    throw new Error('SSH port must be an integer from 1 to 65535');
+    throw badRequest('SSH port must be an integer from 1 to 65535');
   }
   if (typeof ssh_key !== 'string' || /[\r\n\0]/.test(ssh_key)) {
-    throw new Error('SSH key file path must be a single line without NUL characters');
+    throw badRequest('SSH key file path must be a single line without NUL characters');
   }
   return { name, ssh_host, ssh_port, ssh_user, ssh_key };
 }
@@ -287,14 +288,14 @@ function sshFields(input = {}) {
 function downloadHost(id) {
   if (id == null) return getLocalHost();
   const host = Number.isSafeInteger(id) && getHost(id);
-  if (!host) throw new Error('host_id must reference an existing host');
+  if (!host) throw badRequest('host_id must reference an existing host');
   return host;
 }
 
 function resolveDownloadDirectory(body, host, localDirectory) {
   if (host.kind === 'ssh') {
     if (typeof body.targetDir !== 'string' || !body.targetDir.trim() || /[\r\n\0]/.test(body.targetDir)) {
-      throw new Error('A remote targetDir is required');
+      throw badRequest('A remote targetDir is required');
     }
     return body.targetDir.trim();
   }
@@ -393,7 +394,7 @@ function createApp(queue, options = {}) {
       return res.status(501).json({ error: 'Native save dialog is not available' });
     }
     const text = String(req.body?.text || '');
-    if (!text.trim()) throw new Error('Export text is empty');
+    if (!text.trim()) throw badRequest('Export text is empty');
     const suggestedName = String(req.body?.suggestedName || 'hf-downloader-models.txt');
     res.json(await options.saveTextFile({ text, suggestedName }));
   }));
@@ -656,8 +657,7 @@ function createApp(queue, options = {}) {
   if (err.code === 'SQLITE_CONSTRAINT_UNIQUE' && err.message.includes('hosts.name')) {
     return res.status(400).json({ error: 'A host with that name already exists' });
   }
-  const message = err && err.message ? err.message : 'Unexpected server error';
-  res.status(400).json({ error: message });
+  sendError(res, err);
   });
 
   return app;

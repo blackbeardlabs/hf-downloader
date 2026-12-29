@@ -1,5 +1,6 @@
 const path = require('path');
 const { getSetting, setSetting, deleteSetting } = require('./db');
+const { badRequest } = require('./errors');
 
 const SETTINGS_KEY = 'downloadPolicy';
 const HF_TOKEN_KEY = 'hfToken';
@@ -37,7 +38,7 @@ const defaultDownloadPolicy = {
 function parseSpeed(value) {
   if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, value);
   const match = String(value || '').trim().match(/^(\d+(?:\.\d+)?)\s*([KMG]?)(?:B|iB)?$/i);
-  if (!match) throw new Error(`Invalid speed value: ${value}`);
+  if (!match) throw badRequest(`Invalid speed value: ${value}`);
   const n = Number(match[1]);
   const unit = match[2].toUpperCase();
   const multiplier = unit === 'G'
@@ -48,14 +49,14 @@ function parseSpeed(value) {
         ? 1024
         : 1;
   const bytes = Math.round(n * multiplier);
-  if (!Number.isSafeInteger(bytes)) throw new Error(`Invalid speed value: ${value}`);
+  if (!Number.isSafeInteger(bytes)) throw badRequest(`Invalid speed value: ${value}`);
   return bytes;
 }
 
 function intInRange(value, name, min, max = Number.MAX_SAFE_INTEGER) {
   const n = Number(value);
   if (!Number.isInteger(n) || n < min || n > max) {
-    throw new Error(`${name} must be an integer between ${min} and ${max}`);
+    throw badRequest(`${name} must be an integer between ${min} and ${max}`);
   }
   return n;
 }
@@ -97,7 +98,7 @@ function validateDownloadPolicy(input) {
     maxDownloadSpeedBytes > 0 &&
     maxDownloadSpeedBytes <= parseSpeed(policy.rules.lowSpeed.speedLimit)
   ) {
-    throw new Error('Maximum download speed must be higher than the low-speed restart threshold, or the low-speed rule must be disabled');
+    throw badRequest('Maximum download speed must be higher than the low-speed restart threshold, or the low-speed rule must be disabled');
   }
 
   return policy;
@@ -206,9 +207,9 @@ function normalizeModelRoots(value) {
   const seen = new Set();
   for (const item of input) {
     const root = String(item || '').trim();
-    if (root.includes('\0')) throw new Error('Model root contains invalid characters');
+    if (root.includes('\0')) throw badRequest('Model root contains invalid characters');
     if (!root) continue;
-    if (!path.isAbsolute(root)) throw new Error('Model root must be an absolute path');
+    if (!path.isAbsolute(root)) throw badRequest('Model root must be an absolute path');
     const resolved = path.resolve(root);
     if (seen.has(resolved)) continue;
     seen.add(resolved);

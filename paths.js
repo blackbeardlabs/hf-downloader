@@ -1,15 +1,16 @@
 const path = require('path');
+const { badRequest } = require('./errors');
 
 function assertSafeTargetDir(input) {
   if (!input || typeof input !== 'string') {
-    throw new Error('targetDir is required');
+    throw badRequest('targetDir is required');
   }
   if (input.includes('\0')) {
-    throw new Error('targetDir contains invalid characters');
+    throw badRequest('targetDir contains invalid characters');
   }
   const normalized = path.resolve(input);
   if (!path.isAbsolute(normalized)) {
-    throw new Error('targetDir must be an absolute path');
+    throw badRequest('targetDir must be an absolute path');
   }
   return normalized;
 }
@@ -17,11 +18,11 @@ function assertSafeTargetDir(input) {
 function safeRelativePath(input) {
   const raw = String(input || '').replaceAll('\\', '/').trim();
   if (!raw || raw.includes('\0')) {
-    throw new Error('relative path is invalid');
+    throw badRequest('relative path is invalid');
   }
   const normalized = path.posix.normalize(raw);
   if (normalized === '.' || normalized.startsWith('../') || normalized === '..' || path.posix.isAbsolute(normalized)) {
-    throw new Error(`unsafe relative path: ${input}`);
+    throw badRequest(`unsafe relative path: ${input}`);
   }
   return normalized;
 }
@@ -40,7 +41,7 @@ function splitOutput(targetDir, relativePath, remote = false) {
   const finalPath = path.resolve(outputDir, outputName);
   const rootWithSep = targetDir.endsWith(path.sep) ? targetDir : `${targetDir}${path.sep}`;
   if (finalPath !== targetDir && !finalPath.startsWith(rootWithSep)) {
-    throw new Error('output path escapes targetDir');
+    throw badRequest('output path escapes targetDir');
   }
   return { relativePath: safeRel, outputDir, outputName };
 }
@@ -50,16 +51,16 @@ function filenameFromUrl(url, index) {
   try {
     parsed = new URL(url);
   } catch {
-    throw new Error(`invalid URL: ${url}`);
+    throw badRequest(`invalid URL: ${url}`);
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`Unsupported URL protocol: ${parsed.protocol}. Use http:// or https://.`);
+    throw badRequest(`Unsupported URL protocol: ${parsed.protocol}. Use http:// or https://.`);
   }
   let name = '';
   try {
     name = decodeURIComponent(path.posix.basename(parsed.pathname || ''));
   } catch {
-    throw new Error(`invalid URL: ${url}`);
+    throw badRequest(`invalid URL: ${url}`);
   }
   name = name.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '');
   if (!name || name === '.' || name === '..') {

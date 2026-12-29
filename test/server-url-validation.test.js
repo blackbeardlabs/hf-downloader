@@ -92,6 +92,24 @@ test('accepts http and https download URLs', async () => {
   assert.equal(res.json.job.total_files, 2);
 });
 
+test('upstream Hugging Face failures return 502', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => {
+    throw new Error('network down');
+  };
+  try {
+    const res = await requestJson({
+      method: 'POST',
+      requestPath: '/api/hf/files',
+      body: { repoId: 'owner/repo' }
+    });
+    assert.equal(res.status, 502);
+    assert.match(res.json.error, /Hugging Face request failed/);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('rejects invalid Hugging Face repo IDs before creating an import directory', async () => {
   const targetDir = path.join(dataDir, 'rejected-hf');
   const res = await requestJson({

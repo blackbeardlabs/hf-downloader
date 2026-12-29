@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
+const { notFound } = require('./errors');
 
 const DEFAULT_DATA_DIR = process.env.HF_DOWNLOADER_DATA_DIR || path.join(__dirname, 'data');
 
@@ -220,7 +221,7 @@ function createHost({ name, kind = 'ssh', ssh_host = null, ssh_port = 22, ssh_us
 
 function updateHost(id, fields) {
   const host = getHost(id);
-  if (!host) throw new Error('Host not found');
+  if (!host) throw notFound('Host not found');
   db.prepare(`
     UPDATE hosts SET name = @name, kind = @kind, ssh_host = @ssh_host,
       ssh_port = @ssh_port, ssh_user = @ssh_user, ssh_key = @ssh_key

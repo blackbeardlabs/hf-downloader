@@ -16,6 +16,7 @@ const {
 const { runRemoteAria2 } = require('./ssh');
 const { runAria2 } = require('./aria2');
 const { DownloadPolicyMonitor } = require('./policy');
+const { badRequest, notFound, serviceUnavailable } = require('./errors');
 
 function finalFileSize(file) {
   try {
@@ -70,12 +71,12 @@ class DownloadQueue {
 
   forJob(id) {
     const job = getJob(id);
-    if (!job) throw new Error('job not found');
+    if (!job) throw notFound('job not found');
     return this.forHost(job.host_id ?? this.localId);
   }
 
   startJob(id) {
-    if (this.shuttingDown) throw new Error('Server is shutting down');
+    if (this.shuttingDown) throw serviceUnavailable('Server is shutting down');
     this.forJob(id).startJob(id);
   }
 
@@ -171,9 +172,9 @@ class HostQueue {
   startJob(jobId) {
     const job = getJob(jobId);
     const nextJobId = Number(jobId);
-    if (!job) throw new Error('job not found');
-    if (job.status === 'cancelled') throw new Error('cancelled jobs cannot be started');
-    if (this.shuttingDown) throw new Error('Server is shutting down');
+    if (!job) throw notFound('job not found');
+    if (job.status === 'cancelled') throw badRequest('cancelled jobs cannot be started');
+    if (this.shuttingDown) throw serviceUnavailable('Server is shutting down');
     if (this.retryTimer) {
       if (this.preferredJobId !== nextJobId) updateJob(this.preferredJobId, { status: 'paused' });
       this.clearRetry(this.preferredJobId);
@@ -206,7 +207,7 @@ class HostQueue {
 
   pauseJob(jobId) {
     const job = getJob(jobId);
-    if (!job) throw new Error('job not found');
+    if (!job) throw notFound('job not found');
     this.clearRetry(jobId);
     if (this.active && this.active.jobId === Number(jobId)) {
       this.active.reason = 'paused';
@@ -222,7 +223,7 @@ class HostQueue {
 
   cancelJob(jobId) {
     const job = getJob(jobId);
-    if (!job) throw new Error('job not found');
+    if (!job) throw notFound('job not found');
     this.clearRetry(jobId);
     if (this.active && this.active.jobId === Number(jobId)) {
       this.active.reason = 'cancelled';
@@ -235,7 +236,7 @@ class HostQueue {
 
   deleteJob(jobId) {
     const job = getJob(jobId);
-    if (!job) throw new Error('job not found');
+    if (!job) throw notFound('job not found');
     this.clearRetry(jobId);
     if (this.active && this.active.jobId === Number(jobId)) {
       this.active.reason = 'deleted';

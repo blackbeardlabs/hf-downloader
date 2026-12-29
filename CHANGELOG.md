@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.3 - 2026-12-30
+
+### Changed
+
+- API errors now preserve meaningful HTTP status codes: validation errors return `400`, not-found domain errors `404`, scan conflicts `409`, upstream Hugging Face failures `502`, missing system dependencies `503`, and unexpected errors default to `500`.
+
 ## 1.8.2 - 2026-12-30
 
 ### Changed

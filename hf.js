@@ -1,4 +1,5 @@
 const { safeRelativePath } = require('./paths');
+const { badRequest, upstreamFailure } = require('./errors');
 
 const API_BASE = 'https://huggingface.co/api';
 const HF_BASE = 'https://huggingface.co';
@@ -18,7 +19,7 @@ function isValidRepoId(repoId) {
 
 function assertValidRepoId(repoId) {
   if (!isValidRepoId(repoId)) {
-    throw new Error('repoId must look like owner/repo-name');
+    throw badRequest('repoId must look like owner/repo-name');
   }
 }
 
@@ -93,35 +94,45 @@ function huggingFaceApiError(status, text, repoId, repoType) {
   const link = repoUrl(repoId, repoType);
 
   if (status === 401) {
-    return new Error(`Hugging Face authentication required for ${repoId}. Save a valid HF token in Settings, then try again. Repo: ${link}`);
+    return upstreamFailure(`Hugging Face authentication required for ${repoId}. Save a valid HF token in Settings, then try again. Repo: ${link}`);
   }
 
   if (status === 403 || /\b(gated|restricted|access request|terms|license|forbidden)\b/.test(lower)) {
-    return new Error(`Hugging Face gated repo access is required for ${repoId}. Open ${link} in your browser, agree/request access with the same account used for your token, then try again.`);
+    return upstreamFailure(`Hugging Face gated repo access is required for ${repoId}. Open ${link} in your browser, agree/request access with the same account used for your token, then try again.`);
   }
 
-  return new Error(`Hugging Face API error ${status}: ${message}`);
+  return upstreamFailure(`Hugging Face API error ${status}: ${message}`);
 }
 
 async function fetchRepoFiles({ repoId, repoType = 'model', revision = 'main', include = [], exclude = [], token }) {
   assertValidRepoId(repoId);
   if (!repoPrefixes[repoType]) {
-    throw new Error('repoType must be model, dataset, or space');
+    throw badRequest('repoType must be model, dataset, or space');
   }
 
   const apiType = repoPrefixes[repoType].api;
   const url = `${API_BASE}/${apiType}/${repoId}/tree/${encodeURIComponent(revision)}?recursive=true`;
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const response = await fetch(url, { headers });
+  let response;
+  try {
+    response = await fetch(url, { headers });
+  } catch (error) {
+    throw upstreamFailure(`Hugging Face request failed: ${error.message}`);
+  }
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
     throw huggingFaceApiError(response.status, text, repoId, repoType);
   }
 
-  const entries = await response.json();
+  let entries;
+  try {
+    entries = await response.json();
+  } catch {
+    throw upstreamFailure('Unexpected Hugging Face API response');
+  }
   if (!Array.isArray(entries)) {
-    throw new Error('Unexpected Hugging Face API response');
+    throw upstreamFailure('Unexpected Hugging Face API response');
   }
 
   return entries

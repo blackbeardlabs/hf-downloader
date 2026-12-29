@@ -1,6 +1,7 @@
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { serviceUnavailable } = require('./errors');
 
 const BIN_DIRS = process.platform === 'win32'
   ? []
@@ -93,7 +94,7 @@ async function installAria2() {
   if (process.platform === 'darwin') {
     const brew = resolveCommand('brew');
     if (!brew) {
-      throw new Error('Homebrew was not found. Install Homebrew first, then run: brew install aria2');
+      throw serviceUnavailable('Homebrew was not found. Install Homebrew first, then run: brew install aria2');
     }
     try {
       return await runAndCollect(brew, ['install', 'aria2'], envWithPath(path.dirname(brew)));
@@ -105,7 +106,7 @@ async function installAria2() {
   if (process.platform === 'win32') {
     const winget = resolveCommand('winget');
     if (!winget) {
-      throw new Error('winget was not found. Install aria2 manually and make sure aria2c.exe is in PATH.');
+      throw serviceUnavailable('winget was not found. Install aria2 manually and make sure aria2c.exe is in PATH.');
     }
     try {
       return await runAndCollect(winget, ['install', 'aria2.aria2', '--accept-package-agreements', '--accept-source-agreements']);
@@ -133,10 +134,10 @@ async function installAria2() {
     } finally {
       checkAria2({ refresh: true });
     }
-    throw new Error('apt-get was found but pkexec is unavailable. Run manually: sudo apt update && sudo apt install aria2');
+    throw serviceUnavailable('apt-get was found but pkexec is unavailable. Run manually: sudo apt update && sudo apt install aria2');
   }
 
-  throw new Error(`Automatic install is not supported on this Linux distribution. Run manually: ${installCommand()}`);
+  throw serviceUnavailable(`Automatic install is not supported on this Linux distribution. Run manually: ${installCommand()}`);
 }
 
 async function runSequence(commands) {

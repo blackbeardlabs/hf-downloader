@@ -1,6 +1,6 @@
 {
   "name": "hf-downloader",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "description": "Local Hugging Face and URL download manager using aria2c",
   "author": "blackbeardlabs",
   "license": "MIT",
@@ -37,6 +37,7 @@
     "files": [
       "aria2.js",
       "db.js",
+      "errors.js",
       "hf.js",
       "modelIndexer.js",
       "paths.js",

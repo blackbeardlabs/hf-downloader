@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { upsertModel, deleteModelsNotScannedAt, now } = require('./db');
+const { badRequest, createHttpError } = require('./errors');
 
 const scanStatus = {
   running: false,
@@ -688,20 +689,25 @@ async function validateRoots(roots) {
   for (const root of roots || []) {
     const resolved = path.resolve(String(root || '').trim());
     if (!resolved) continue;
-    const stat = await fs.promises.stat(resolved);
-    if (!stat.isDirectory()) throw new Error(`Model root is not a directory: ${root}`);
+    let stat;
+    try {
+      stat = await fs.promises.stat(resolved);
+    } catch {
+      throw badRequest(`Model root is not a directory: ${root}`);
+    }
+    if (!stat.isDirectory()) throw badRequest(`Model root is not a directory: ${root}`);
     clean.push(resolved);
   }
   return [...new Set(clean)];
 }
 
 async function scanModelRoots(roots) {
-  if (scanStatus.running) throw new Error('Model scan is already running');
+  if (scanStatus.running) throw createHttpError(409, 'Model scan is already running');
   scanStatus.running = true;
   let resolvedRoots;
   try {
     resolvedRoots = await validateRoots(roots);
-    if (!resolvedRoots.length) throw new Error('Add at least one model root before scanning');
+    if (!resolvedRoots.length) throw badRequest('Add at least one model root before scanning');
   } catch (error) {
     scanStatus.running = false;
     throw error;

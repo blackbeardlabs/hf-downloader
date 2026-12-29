@@ -143,7 +143,7 @@
     - Introduce a `PRAGMA user_version`-based migration sequence for schema changes instead of ad-hoc `ALTER TABLE` try/catch blocks.
     - Add an `initDb(dataDir)` factory while keeping a backward-compatible default export for existing callers, so tests can use isolated databases.
 
-- [ ] **[Medium] Return accurate HTTP error status codes** *(Review 5.2)*
+- [x] **[Medium] Return accurate HTTP error status codes** *(Review 5.2)*
   - **Files:** `server.js`
   - **Tasks:**
     - Attach explicit `statusCode` values to validation/domain errors instead of collapsing every error to `400`.
