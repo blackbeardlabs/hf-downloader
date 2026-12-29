@@ -93,6 +93,24 @@ async function start() {
         if (result.canceled || !result.filePath) return { ok: false, canceled: true };
         await fs.promises.writeFile(result.filePath, text, 'utf8');
         return { ok: true, path: result.filePath };
+      },
+      pickDirectory: async ({ title, defaultPath } = {}) => {
+        const result = await dialog.showOpenDialog(mainWindow, {
+          title: title || 'Select folder',
+          defaultPath: defaultPath || undefined,
+          properties: ['openDirectory']
+        });
+        if (result.canceled || !result.filePaths?.length) return { canceled: true };
+        return { path: result.filePaths[0] };
+      },
+      openFolder: async (targetPath) => {
+        const stat = await fs.promises.stat(targetPath);
+        if (stat.isDirectory()) {
+          const error = await shell.openPath(targetPath);
+          if (error) throw new Error(error);
+          return;
+        }
+        shell.showItemInFolder(targetPath);
       }
     });
     log('server start requested');

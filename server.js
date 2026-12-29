@@ -323,6 +323,18 @@ function createApp(queue, options = {}) {
     res.json({ ...result, aria2c: checkAria2() });
   }));
 
+  app.post('/api/system/pick-directory', asyncHandler(async (req, res) => {
+    if (typeof options.pickDirectory !== 'function') {
+      return res.status(501).json({ error: 'Native folder picker is not available' });
+    }
+    const body = req.body || {};
+    const result = await options.pickDirectory({
+      defaultPath: typeof body.defaultPath === 'string' ? body.defaultPath : undefined,
+      title: typeof body.title === 'string' ? body.title : undefined
+    });
+    res.json(result || { canceled: true });
+  }));
+
   app.get('/api/settings/hf-token', (req, res) => {
     res.json(getHFTokenStatus());
   });
@@ -390,6 +402,17 @@ function createApp(queue, options = {}) {
     if (!model) return res.status(404).json({ error: 'model not found' });
     res.json({ model });
   });
+
+  app.post('/api/models/:id/open-folder', asyncHandler(async (req, res) => {
+    const model = getModel(req.params.id);
+    if (!model) return res.status(404).json({ error: 'model not found' });
+    if (typeof options.openFolder !== 'function') {
+      return res.status(501).json({ error: 'Native folder opening is not available' });
+    }
+    const folder = model.format === 'diffusers' ? model.path : path.dirname(model.path);
+    await options.openFolder(folder);
+    res.json({ ok: true });
+  }));
 
   app.put('/api/models/:id/toggle-ignored', (req, res) => {
     const model = getModel(req.params.id);
@@ -464,6 +487,19 @@ function createApp(queue, options = {}) {
     if (!job) return res.status(404).json({ error: 'job not found' });
     res.json({ files: listFiles(req.params.id).map((file) => publicFile(file, queue)) });
   });
+
+  app.post('/api/jobs/:id/open-folder', asyncHandler(async (req, res) => {
+    const job = getJob(req.params.id);
+    if (!job) return res.status(404).json({ error: 'job not found' });
+    if (job.host_kind === 'ssh') {
+      return res.status(400).json({ error: 'Remote job folders can only be opened on the remote host' });
+    }
+    if (typeof options.openFolder !== 'function') {
+      return res.status(501).json({ error: 'Native folder opening is not available' });
+    }
+    await options.openFolder(job.target_dir);
+    res.json({ ok: true });
+  }));
 
   app.post('/api/jobs', asyncHandler(async (req, res) => {
   const body = req.body || {};

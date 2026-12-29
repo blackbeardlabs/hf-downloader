@@ -228,6 +228,16 @@ textarea {
   resize: vertical;
 }
 
+.path-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.path-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 button {
   background: #22577a;
   border: 0;
@@ -643,6 +653,24 @@ th {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.model-folder-btn {
+  background: transparent;
+  border: 0;
+  color: #22577a;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 0 2px;
+  width: auto;
+  height: auto;
+}
+
+.model-folder-btn:hover {
+  color: #17415c;
 }
 
 .model-ignore-btn {

@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.7.0 - 2026-12-29
+
+### Added
+
+- Added native folder picker buttons for local download target directories and model roots, plus "Open folder" actions for local jobs and indexed models in the Electron desktop app.
+
 ## 1.6.6 - 2026-12-29
 
 ### Changed

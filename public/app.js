@@ -356,6 +356,8 @@ function updateDestination(form, clear = false) {
     if (remote) target.placeholder = '/srv/models/owner/repo';
     else updateHfTargetDir();
   }
+  const browse = form.querySelector('[data-action="pick-directory"]');
+  if (browse) browse.disabled = remote;
 }
 
 function renderHost(host) {
@@ -476,7 +478,8 @@ const actionIcons = {
   pause: 'fa-pause',
   resume: 'fa-rotate-right',
   cancel: 'fa-ban',
-  delete: 'fa-trash'
+  delete: 'fa-trash',
+  'open-folder': 'fa-folder-open'
 };
 
 function button(label, action, job) {
@@ -500,8 +503,10 @@ function lifecycleButton(job) {
 }
 
 function actionButtons(job) {
+  const openFolder = job.host_kind === 'ssh' ? '' : button('Open folder', 'open-folder', job);
   return `
     ${lifecycleButton(job)}
+    ${openFolder}
     ${button('Cancel', 'cancel', job)}
     ${button('Delete', 'delete', job)}
   `;
@@ -959,6 +964,14 @@ function closeReadme() {
   readmeModalEl.classList.add('hidden');
 }
 
+async function pickDirectory({ title, defaultPath } = {}) {
+  const result = await api('/api/system/pick-directory', {
+    method: 'POST',
+    body: JSON.stringify({ title, defaultPath })
+  });
+  return result.path || '';
+}
+
 function resolveConfirmation(confirmed) {
   if (!confirmResolver) return;
   const resolve = confirmResolver;
@@ -1133,13 +1146,14 @@ function renderModels(models) {
     const nameHtml = ignored
       ? `<span class="truncate" title="${escapeHtml(model.path || model.name)}">${escapeHtml(model.name)}</span>`
       : `<button class="link truncate model-name-link" data-action="open-readme" data-id="${model.id}" type="button" title="${escapeHtml(model.path || model.name)}">${escapeHtml(model.name)}</button>`;
+    const folderButton = `<button class="model-folder-btn" data-action="open-model-folder" data-id="${model.id}" type="button" title="Open folder" aria-label="Open folder"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>`;
     const toggleIcon = ignored
       ? '<i class="fa-solid fa-xmark" title="Ignored"></i>'
       : '<i class="fa-solid fa-check" title="Included"></i>';
     const toggleAction = ignored ? 'unignore-model' : 'ignore-model';
     return `
     <tr class="${ignored ? 'ignored-model' : ''}">
-      <td class="cell-name"><span class="model-name-wrap">${nameHtml}<button class="model-ignore-btn" data-action="${toggleAction}" data-id="${model.id}" type="button">${toggleIcon}</button></span></td>
+      <td class="cell-name"><span class="model-name-wrap">${nameHtml}${folderButton}<button class="model-ignore-btn" data-action="${toggleAction}" data-id="${model.id}" type="button">${toggleIcon}</button></span></td>
       <td><span class="status ${ignored ? 'cancelled' : 'queued'}">${escapeHtml(model.domain)}</span></td>
       <td>${truncateText(model.format)}</td>
       <td>${model.architecture ? truncateText(model.architecture) : modelMeta(model.architecture)}</td>
@@ -1469,6 +1483,44 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  if (action === 'pick-directory') {
+    const form = target.closest('form');
+    const input = form?.elements?.targetDir;
+    if (!form || !input) return;
+    if (form.elements.host_id?.selectedOptions[0]?.dataset.kind === 'ssh') return;
+    try {
+      const folder = await pickDirectory({
+        title: 'Select target folder',
+        defaultPath: input.value.trim() || undefined
+      });
+      if (folder) {
+        input.value = folder;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    } catch (error) {
+      showMessage(error.message, 'error');
+    }
+    return;
+  }
+
+  if (action === 'pick-model-root') {
+    try {
+      const roots = modelRootsFromSettingsForm();
+      const folder = await pickDirectory({
+        title: 'Select models folder',
+        defaultPath: roots[0] || undefined
+      });
+      if (folder && !roots.includes(folder)) {
+        roots.push(folder);
+        settingsForm.modelRoots.value = roots.join('\n');
+        settingsForm.modelRoots.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    } catch (error) {
+      showMessage(error.message, 'error');
+    }
+    return;
+  }
+
   if (action === 'open-models') {
     try {
       await openModels();
@@ -1531,6 +1583,24 @@ document.addEventListener('click', async (event) => {
   if (action === 'open-readme') {
     try {
       await openReadme(id);
+    } catch (error) {
+      showMessage(error.message, 'error');
+    }
+    return;
+  }
+
+  if (action === 'open-model-folder') {
+    try {
+      await api(`/api/models/${id}/open-folder`, { method: 'POST' });
+    } catch (error) {
+      showMessage(error.message, 'error');
+    }
+    return;
+  }
+
+  if (action === 'open-folder') {
+    try {
+      await api(`/api/jobs/${id}/open-folder`, { method: 'POST' });
     } catch (error) {
       showMessage(error.message, 'error');
     }

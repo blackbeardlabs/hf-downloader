@@ -73,7 +73,12 @@
           <label>Job name <input name="name" value="manual-downloads"></label>
           <label>Target host <select name="host_id" required><option value="">This machine</option></select></label>
           <small class="field-note remote-hint hidden">Use a folder path on the remote host. It must have aria2c installed.</small>
-          <label>Target dir <input name="targetDir" placeholder="/home/user/Downloads/manual" required></label>
+          <label>Target dir
+            <span class="path-input-row">
+              <input name="targetDir" placeholder="/home/user/Downloads/manual" required>
+              <button type="button" data-action="pick-directory" title="Browse local folders">Browse</button>
+            </span>
+          </label>
           <label>URLs <textarea name="urls" rows="8" placeholder="https://example.com/file.zip" required></textarea></label>
           <button type="submit">Create</button>
         </form>
@@ -175,6 +180,9 @@
           <fieldset>
             <legend>Model Indexer</legend>
             <label>Models root <textarea name="modelRoots" rows="4" placeholder="/home/you/Models"></textarea></label>
+            <div class="button-row">
+              <button type="button" data-action="pick-model-root">Browse for folder</button>
+            </div>
             <small class="field-note">First folder is used for local Hugging Face downloads as owner/repo. All listed folders are scanned for GGUF, SafeTensors, and Diffusers models.</small>
           </fieldset>
 

@@ -113,7 +113,7 @@
   - **Tasks:**
     - Prompt for confirmation before deleting a job or cancelling an active/incomplete job, ideally with an in-app modal rather than `window.confirm()`.
 
-- [ ] **[Medium] Add native folder picker and "Open folder" actions** *(Review 4.3)*
+- [x] **[Medium] Add native folder picker and "Open folder" actions** *(Review 4.3)*
   - **Files:** `electron/main.js`, `server.js`, `public/index.html`, `public/app.js`
   - **Tasks:**
     - Expose an Electron-backed directory picker endpoint (for example `/api/system/pick-directory` via `dialog.showOpenDialog({ properties: ['openDirectory'] })`) with Browse buttons next to folder inputs.

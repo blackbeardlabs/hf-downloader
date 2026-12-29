@@ -255,6 +255,7 @@ DELETE /api/hosts/:id
 POST   /api/hosts/:id/test
 GET    /api/system/aria2
 POST   /api/system/aria2/install
+POST   /api/system/pick-directory
 GET    /api/settings/hf-token
 PUT    /api/settings/hf-token
 DELETE /api/settings/hf-token
@@ -264,11 +265,13 @@ GET    /api/settings/model-roots
 PUT    /api/settings/model-roots
 GET    /api/models
 GET    /api/models/:id
+POST   /api/models/:id/open-folder
 POST   /api/models/scan
 GET    /api/models/scan/status
 GET    /api/jobs
 GET    /api/jobs/:id
 POST   /api/jobs
+POST   /api/jobs/:id/open-folder
 POST   /api/hf/files
 POST   /api/hf/import
 PUT    /api/jobs/:id/start
@@ -280,6 +283,8 @@ GET    /api/jobs/:id/files
 ```
 
 `GET /api/system/aria2` returns the cached detection result; add `?refresh=1` to re-run `aria2c` detection after installing it manually.
+
+`POST /api/system/pick-directory`, `POST /api/models/:id/open-folder`, and `POST /api/jobs/:id/open-folder` use Electron's native dialog and shell APIs. In standalone Node mode they return `501`.
 
 ## Electron Desktop App
 
