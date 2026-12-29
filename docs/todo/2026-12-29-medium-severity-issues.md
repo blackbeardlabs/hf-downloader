@@ -43,7 +43,7 @@
     - Stop overwriting manual ignore choices during `upsertModel()`; separate auto-ignored and user-ignored state or preserve the existing flag with a conditional update (`CASE WHEN excluded.ignored = 1 THEN 1 ELSE model_index.ignored END`).
     - Add a test that marks a model ignored, rescans, and verifies the ignored flag persists.
 
-- [ ] **[Medium] Fix Diffusers pipeline classification returning `vae`** *(Review 2.9)*
+- [x] **[Medium] Fix Diffusers pipeline classification returning `vae`** *(Review 2.9)*
   - **Files:** `modelIndexer.js`
   - **Tasks:**
     - Check full pipeline indicators (`unet`, `transformer`, `scheduler`, or `pipeline` in `_class_name`) and return `image` or `video` before falling back to standalone `vae`/`lora`/`controlnet` checks in `domainFromDiffusers()`.

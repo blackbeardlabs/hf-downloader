@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.19 - 2026-12-29
+
+### Fixed
+
+- Fixed Diffusers pipeline detection so Stable Diffusion, SDXL, Flux, and other full pipelines are classified as image/video models instead of being misclassified as standalone `vae` folders.
+
 ## 1.4.18 - 2026-12-29
 
 ### Fixed

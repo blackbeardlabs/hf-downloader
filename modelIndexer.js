@@ -375,13 +375,22 @@ function modelFromSafeTensors(filePath, rootDir, scanStamp) {
 }
 
 function domainFromDiffusers(config, modelPath) {
+  const source = config || {};
   const name = path.basename(modelPath).toLowerCase();
-  const componentKeys = Object.keys(config).filter((k) => !k.startsWith('_')).join(' ').toLowerCase();
+  const className = String(source._class_name || '').toLowerCase();
+  const componentKeys = Object.keys(source)
+    .filter((key) => !key.startsWith('_'))
+    .map((key) => key.toLowerCase());
+  const componentText = componentKeys.join(' ');
+  const hasPipelineComponents = componentKeys.some((key) =>
+    key.includes('unet') || key.includes('transformer') || key.includes('scheduler')
+  ) || className.includes('pipeline');
 
+  if (hasPipelineComponents) return isVideoName(name) ? 'video' : 'image';
   if (isVideoName(name)) return 'video';
-  if (componentKeys.includes('lora')) return 'lora';
-  if (componentKeys.includes('controlnet')) return 'controlnet';
-  if (componentKeys.includes('vae')) return 'vae';
+  if (componentText.includes('lora')) return 'lora';
+  if (componentText.includes('controlnet')) return 'controlnet';
+  if (componentText.includes('vae')) return 'vae';
   return 'image';
 }
 
@@ -668,6 +677,7 @@ module.exports = {
   inferQuant,
   inferParams,
   shardInfo,
+  domainFromDiffusers,
   readGgufMetadata,
   readSafeTensorsHeader
 };
