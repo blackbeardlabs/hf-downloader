@@ -65,7 +65,7 @@
     - Handle `startJob(jobId)` when `this.active` belongs to the same `jobId` but is currently exiting with `reason === 'paused'` (convert intent to resume/restart instead of returning early while `aria2c` is dying).
     - Add a unit test simulating Pause followed immediately by Resume before child exit.
 
-- [ ] **[High] Preserve active job priority on `auto_restart` and `speed_limit_changed`** *(Review 2.5)*
+- [x] **[High] Preserve active job priority on `auto_restart` and `speed_limit_changed`** *(Review 2.5)*
   - **Files:** `queue.js:116-123`, `queue.js:178-183`, `queue.js:224-243`
   - **Tasks:**
     - Set `this.preferredJobId = job.id` before re-pumping after `auto_restart`, `speed_limit_changed`, or normal file completion within the same job so older queued jobs do not hijack the active job.

@@ -345,6 +345,7 @@ class DownloadQueue {
       }
 
       if (active && active.reason === 'auto_restart') {
+        this.preferredJobId = job.id;
         this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
         updateFile(file.id, { status: 'queued', last_error: active.restartMessage || 'Auto restart' });
         setImmediate(() => this.pump());
@@ -353,6 +354,7 @@ class DownloadQueue {
 
       if (active && active.reason === 'speed_limit_changed') {
         this.monitor.stop();
+        this.preferredJobId = job.id;
         this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
         updateFile(file.id, { status: 'queued', last_error: null });
         setImmediate(() => this.pump());
@@ -364,6 +366,7 @@ class DownloadQueue {
         const diskSize = finalFileSize(latestFile);
         const size = diskSize || latestFile.size || latestFile.downloaded || file.size || file.downloaded || null;
         updateFile(file.id, { status: 'completed', size, downloaded: size, last_error: null });
+        this.preferredJobId = job.id;
       } else if (result.nonRetryable || result.childError) {
         this.monitor.stop();
         updateFile(file.id, { status: 'failed', last_error: result.error || 'Download failed' });
@@ -380,6 +383,7 @@ class DownloadQueue {
           this.monitor.stop();
           updateFile(file.id, { status: 'queued', last_error: baseError });
           this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
+          this.preferredJobId = job.id;
           this.scheduleRetry(retryDelayForAttempt(failedAttempt, this));
           return;
         }
@@ -393,6 +397,7 @@ class DownloadQueue {
       if (active?.killTimer) clearTimeout(active.killTimer);
       this.progress = { jobId: null, fileId: null, speedBps: 0, percent: null, updatedAt: 0 };
       updateFile(file.id, { status: 'queued', last_error: error.message });
+      this.preferredJobId = job.id;
       setImmediate(() => this.pump());
     });
   }

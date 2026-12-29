@@ -4,6 +4,12 @@ All notable changes to HF Downloader will be tracked here.
 
 ## Unreleased
 
+## 1.4.11 - 2026-12-29
+
+### Fixed
+
+- Kept the active job in control after auto-restarts, speed-limit changes, retry scheduling, and file completion so older queued jobs can no longer take over the queue.
+
 ## 1.4.10 - 2026-12-29
 
 ### Fixed
