@@ -9,6 +9,7 @@ let mainWindow = null;
 let logFile = null;
 let quitShutdownStarted = false;
 let quitReady = false;
+const smokeTest = process.env.HF_DOWNLOADER_SMOKE_TEST === '1';
 
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}\n`;
@@ -116,6 +117,11 @@ async function start() {
     log('server start requested');
   } catch (error) {
     log(`server start failed: ${error.stack || error.message}`);
+    if (smokeTest) {
+      console.error(`Electron smoke test failed: ${error.stack || error.message}`);
+      app.exit(1);
+      return;
+    }
     dialog.showErrorBox('HF Downloader', error.message);
     app.quit();
     return;
@@ -124,6 +130,12 @@ async function start() {
   const openWindow = () => {
     const address = serverHandle.server.address();
     log(`server listening on ${address.port}`);
+    if (smokeTest) {
+      log('smoke test passed');
+      console.log('smoke test passed');
+      app.quit();
+      return;
+    }
     createWindow(`http://127.0.0.1:${address.port}`);
   };
 
@@ -162,6 +174,7 @@ app.on('before-quit', (event) => {
 });
 
 app.on('activate', () => {
+  if (smokeTest) return;
   if (BrowserWindow.getAllWindows().length === 0 && serverHandle?.server?.listening) {
     const address = serverHandle.server.address();
     createWindow(`http://127.0.0.1:${address.port}`);

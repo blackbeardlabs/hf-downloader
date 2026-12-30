@@ -1,0 +1,64 @@
+# Workflow template: copy this file into .github/workflows/ to enable it.
+name: Build macOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm run test:rebuild
+
+      - name: Build macOS package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:mac
+
+      - name: Validate packaged native module and artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg=$(find dist -maxdepth 1 -type f -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          node scripts/validate-native-package.js
+
+      - name: Smoke-test Electron startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=$(find dist -maxdepth 4 -type d -name '*.app' -print -quit)
+          test -n "$app"
+          executable=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -print -quit)
+          test -n "$executable"
+          test -x "$executable"
+          node scripts/smoke-electron.js "$executable"
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: hf-downloader-macos-${{ github.ref_name }}
+          path: dist/*.dmg
+          if-no-files-found: error

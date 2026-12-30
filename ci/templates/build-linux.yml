@@ -1,0 +1,77 @@
+# Workflow template: copy this file into .github/workflows/ to enable it.
+name: Build Linux x64
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-x64:
+    name: Ubuntu x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm run test:rebuild
+
+      - name: Install smoke-test display server
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+
+      - name: Build Linux x64 packages
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:linux
+
+      - name: Validate package and native module architectures
+        shell: bash
+        run: |
+          set -euo pipefail
+          appimage=$(find dist -maxdepth 1 -type f -name '*linux-x64.AppImage' -print -quit)
+          deb=$(find dist -maxdepth 1 -type f -name '*_amd64.deb' -print -quit)
+
+          test -n "$appimage"
+          test -n "$deb"
+          file "$appimage" | tee appimage-architecture.txt
+          grep -q 'x86-64' appimage-architecture.txt
+          grep -q 'static-pie linked' appimage-architecture.txt
+          test "$(dpkg-deb --field "$deb" Architecture)" = amd64
+
+          node scripts/validate-native-package.js
+
+          "$appimage" --appimage-extract >/dev/null
+          native_module=squashfs-root/resources/app.asar.unpacked/node_modules/better-sqlite3/build/Release/better_sqlite3.node
+          test -f "$native_module"
+          file "$native_module" | tee native-module-architecture.txt
+          grep -q 'x86-64' native-module-architecture.txt
+
+      - name: Smoke-test Electron startup
+        run: xvfb-run --auto-servernum node scripts/smoke-electron.js "$(find dist -maxdepth 1 -type f -name '*linux-x64.AppImage' -print -quit)"
+
+      - name: Upload Linux x64 packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: hf-downloader-linux-x64-${{ github.ref_name }}
+          path: |
+            dist/*linux-x64.AppImage
+            dist/*_amd64.deb
+          if-no-files-found: error

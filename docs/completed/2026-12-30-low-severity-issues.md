@@ -53,7 +53,7 @@
     - Update `features.md` to cover the Model Indexer, README viewer, model export, maximum download speed and connections-per-file settings, and the current Hugging Face destination behavior (Models root for local jobs, explicit remote target directories for SSH jobs).
     - Remove outdated references to manual local destination selection for HF repositories.
 
-- [ ] **[Low] Make native OS release builds authoritative for `better-sqlite3` packaging** *(Review 5.5)*
+- [x] **[Low] Make native OS release builds authoritative for `better-sqlite3` packaging** *(Review 5.5)*
   - **Files:** `.github/workflows/`, `ci/templates/`, `scripts/build-all.js`, `README.md`, `package.json`
   - **Tasks:**
     - Expand native release workflows for macOS, Windows x64, Linux x64, and Linux ARM64 (using native runners or cross-OS matrices) with native `better-sqlite3` rebuilds and packaged-binary validation.

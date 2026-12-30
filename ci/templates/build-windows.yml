@@ -1,0 +1,56 @@
+# Workflow template: copy this file into .github/workflows/ to enable it.
+name: Build Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm run test:rebuild
+
+      - name: Build Windows x64 packages
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:win
+
+      - name: Validate packaged native module and artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          exes=$(find dist -maxdepth 1 -type f -name '*.exe' | wc -l)
+          test "$exes" -ge 2
+          node scripts/validate-native-package.js
+
+      - name: Smoke-test Electron startup
+        run: node scripts/smoke-electron.js "dist/win-unpacked/HF Downloader.exe"
+
+      - name: Upload Windows x64 packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: hf-downloader-windows-x64-${{ github.ref_name }}
+          path: dist/*.exe
+          if-no-files-found: error

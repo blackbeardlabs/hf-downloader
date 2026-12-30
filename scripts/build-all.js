@@ -150,7 +150,8 @@ function buildAll() {
     throw buildError;
   }
 
-  console.log('\nAll configured Electron releases built and validated successfully.');
+  console.log('\nAll configured Electron releases built and validated locally for smoke packaging.');
+  console.log('Use the native OS workflow templates in ci/templates/ for authoritative release artifacts.');
 }
 
 if (require.main === module) {

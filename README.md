@@ -314,13 +314,13 @@ npm run dist:linux    # Linux x64 .deb + .AppImage
 npm run dist:linux:arm64 # Linux ARM64 .deb + .AppImage
 ```
 
-On macOS, build every configured release target at once:
+For local smoke packaging on macOS, build every configured release target at once:
 
 ```bash
 npm run dist:all
 ```
 
-The all-target build runs macOS, Windows x64, Linux x64, and Linux ARM64 sequentially. It clears the previously generated `better-sqlite3` build before each target so Electron Builder cannot reuse a same-architecture binary from another operating system. After each target it checks that the packaged native module matches the intended operating system and CPU architecture. The command stops immediately if a build or native-module check fails, then restores the local Node.js native module so normal development commands continue to work.
+The all-target build runs macOS, Windows x64, Linux x64, and Linux ARM64 sequentially. It clears the previously generated `better-sqlite3` build before each target so Electron Builder cannot reuse a same-architecture binary from another operating system. After each target it checks that the packaged native module matches the intended operating system and CPU architecture. The command stops immediately if a build or native-module check fails, then restores the local Node.js native module so normal development commands continue to work. Treat `dist:all` as local smoke packaging only; native OS CI builds are the authoritative release pipeline.
 
 Configured targets:
 
@@ -328,14 +328,22 @@ Configured targets:
 - Linux: `.deb` and `.AppImage` (x64, ARM64 via `dist:linux:arm64`)
 - macOS: `.dmg`
 
-A native Ubuntu 24.04 ARM GitHub Actions definition is available as a disabled template at `ci/templates/build-linux-arm64.yml`. Copy it into `.github/workflows/` only when the repository credential has permission to modify workflows. The Debian package is recommended on Ubuntu and Debian systems, including NVIDIA DGX Spark. The AppImage uses a static runtime and does not require FUSE 2; on systems that restrict unprivileged user namespaces, its launcher applies Electron's compatibility fallback automatically.
+Native OS release workflow templates are available as disabled files in `ci/templates/`:
+
+- `ci/templates/build-macos.yml` — macOS `.dmg` on a macOS runner
+- `ci/templates/build-windows.yml` — Windows x64 installer and portable executable on a Windows runner
+- `ci/templates/build-linux.yml` — Linux x64 `.deb` and `.AppImage` on an Ubuntu x64 runner
+- `ci/templates/build-linux-arm64.yml` — Linux ARM64 `.deb` and `.AppImage` on an Ubuntu 24.04 ARM64 runner
+
+Copy the relevant templates into `.github/workflows/` only when the repository credential has permission to modify workflows. These workflows are the authoritative release pipeline: each runs the test suite, rebuilds `better-sqlite3` natively for the target OS, validates packaged native-module architecture and artifacts, smoke-tests Electron startup on that platform, and uploads the packages. The Debian package is recommended on Ubuntu and Debian systems, including NVIDIA DGX Spark. The AppImage uses a static runtime and does not require FUSE 2; on systems that restrict unprivileged user namespaces, its launcher applies Electron's compatibility fallback automatically.
 
 Packaging notes:
 
 - Packaging with electron-builder requires Node.js 22.12 or newer; running the app from source continues to support Node.js 20 or newer.
 - `aria2c` must either be bundled per platform or detected as a system dependency.
 - Current implementation detects system `aria2c`; bundling platform-specific `aria2c` binaries can be added later for a smoother release.
-- `better-sqlite3` is native. `npm start` rebuilds it for Node.js, while Electron packaging rebuilds it for each target. `npm run dist:all` deliberately packages targets sequentially and validates the native binary to prevent cross-platform rebuild races. Release artifacts should still be launch-tested on their target operating systems; the ARM64 workflow template builds and smoke-tests Linux ARM64 natively.
+- `better-sqlite3` is native. `npm start` rebuilds it for Node.js, while Electron packaging rebuilds it for each target. `npm run dist:all` deliberately packages targets sequentially and validates the native binary to prevent cross-platform rebuild races, but it is only a local macOS smoke-packaging convenience. Release artifacts should be built with the native OS workflow templates (`build-macos.yml`, `build-windows.yml`, `build-linux.yml`, and `build-linux-arm64.yml`), which build, validate, and smoke-test on their target operating systems.
+- Packaged startup smoke checks run the Electron app with `HF_DOWNLOADER_SMOKE_TEST=1`; the app starts its local server, exits before opening a window, and uses a non-zero exit code on failure.
 - macOS `.dmg` signing/notarization requires Apple Developer tooling for a polished public release.
 - Windows signing is optional for testing but useful for reducing security warnings.
 

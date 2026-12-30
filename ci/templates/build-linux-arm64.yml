@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run tests
+        run: npm run test:rebuild
+
       - name: Install smoke-test display server
         run: |
           sudo apt-get update
@@ -58,30 +61,7 @@ jobs:
           grep -q 'ARM aarch64' native-module-architecture.txt
 
       - name: Smoke-test Electron startup
-        shell: bash
-        run: |
-          set -euo pipefail
-          appimage=$(find dist -maxdepth 1 -type f -name '*linux-arm64.AppImage' -print -quit)
-          xvfb-run --auto-servernum "$appimage" >electron-output.log 2>&1 &
-          app_pid=$!
-          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
-
-          for attempt in $(seq 1 30); do
-            log_file=$(find "$HOME/.config" -maxdepth 3 -type f -name main.log -print -quit 2>/dev/null || true)
-            if test -n "$log_file" && grep -q 'server listening' "$log_file"; then
-              exit 0
-            fi
-            if ! kill -0 "$app_pid" 2>/dev/null; then
-              cat electron-output.log
-              test -n "$log_file" && cat "$log_file"
-              exit 1
-            fi
-            sleep 1
-          done
-
-          cat electron-output.log
-          test -n "$log_file" && cat "$log_file"
-          exit 1
+        run: xvfb-run --auto-servernum node scripts/smoke-electron.js "$(find dist -maxdepth 1 -type f -name '*linux-arm64.AppImage' -print -quit)"
 
       - name: Upload Linux ARM64 packages
         uses: actions/upload-artifact@v4

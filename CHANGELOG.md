@@ -2,6 +2,17 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.9.2 - 2026-12-30
+
+### Added
+
+- Added native OS release workflow templates for macOS, Windows x64, Linux x64, and Linux ARM64 under `ci/templates/`; each runs the test suite, rebuilds `better-sqlite3` natively, validates packaged native-module architecture and artifacts, smoke-tests Electron startup, and uploads the packages.
+- Added `scripts/validate-native-package.js`, `scripts/smoke-electron.js`, and a `HF_DOWNLOADER_SMOKE_TEST=1` Electron startup smoke mode.
+
+### Changed
+
+- Documented native OS release builds as the authoritative release pipeline and `npm run dist:all` as local macOS smoke packaging only.
+
 ## 1.9.1 - 2026-12-30
 
 ### Changed
