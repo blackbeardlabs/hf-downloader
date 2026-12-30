@@ -263,17 +263,8 @@ function truncateText(value, title = value) {
   return `<span class="truncate" title="${escapeHtml(title || text)}">${escapeHtml(text)}</span>`;
 }
 
-function compareValues(a, b) {
-  const an = Number(a);
-  const bn = Number(b);
-  if (Number.isFinite(an) && Number.isFinite(bn)) return an - bn;
-  return String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' });
-}
-
 function sortedModels(models) {
-  const { key, direction } = modelSort;
-  const factor = direction === 'desc' ? -1 : 1;
-  return [...models].sort((a, b) => compareValues(a[key], b[key]) * factor);
+  return window.ModelSort.sortedModels(models, modelSort);
 }
 
 function cleanExportCell(value) {

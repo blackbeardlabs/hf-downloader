@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.6 - 2026-12-30
+
+### Fixed
+
+- Model table sorting now treats `null`, `undefined`, and blank strings as missing values and keeps them at the bottom in both ascending and descending order.
+
 ## 1.8.5 - 2026-12-30
 
 ### Fixed

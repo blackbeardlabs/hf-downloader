@@ -15,7 +15,7 @@
     - Keep `getAria2Binary()` and `checkAria2()` cache invalidation aligned (refresh already clears both caches; add stale-file fallback and consider timed refresh).
     - Add a test covering a cached `aria2c` path that disappears at runtime.
 
-- [ ] **[Low] Sort missing table values consistently** *(Review 2.13)*
+- [x] **[Low] Sort missing table values consistently** *(Review 2.13)*
   - **Files:** `public/app.js`
   - **Tasks:**
     - Update `compareValues()` so `null`, `undefined`, and empty strings are treated as missing values instead of numeric `0`.
