@@ -270,7 +270,10 @@ GET    /api/settings/model-roots
 PUT    /api/settings/model-roots
 GET    /api/models
 GET    /api/models/:id
+GET    /api/models/:id/readme
+PUT    /api/models/:id/toggle-ignored
 POST   /api/models/:id/open-folder
+POST   /api/models/export-file
 POST   /api/models/scan
 GET    /api/models/scan/status
 GET    /api/jobs

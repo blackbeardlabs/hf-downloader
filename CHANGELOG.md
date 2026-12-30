@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.9.1 - 2026-12-30
+
+### Changed
+
+- Updated README API endpoint documentation and `features.md` to cover the Model Indexer, README viewer, model export, download speed and concurrency controls, current Hugging Face destination behavior, disk-space warnings, and native folder actions.
+
 ## 1.9.0 - 2026-12-30
 
 ### Added

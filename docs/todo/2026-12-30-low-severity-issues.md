@@ -46,7 +46,7 @@
 
 ## Architecture, Database, Testing & Packaging
 
-- [ ] **[Low] Sync README and `features.md` with current behavior** *(Review 5.4)*
+- [x] **[Low] Sync README and `features.md` with current behavior** *(Review 5.4)*
   - **Files:** `README.md`, `features.md`
   - **Tasks:**
     - Add the missing API endpoints to the README list: `PUT /api/models/:id/toggle-ignored`, `GET /api/models/:id/readme`, and `POST /api/models/export-file`; audit the rest of the list against `server.js`.

@@ -6,10 +6,11 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 
 - Download models, datasets, and spaces by repo ID.
 - Choose a revision (branch or commit).
-- Pick a destination folder on the selected host.
+- Save local Hugging Face downloads under the configured Models root; SSH jobs save to the remote target directory you choose.
 - Filter files with `include` and `exclude` patterns (for example `*.safetensors, *.json`).
 - Preview the file list before downloading and select exactly the files you want.
 - Use the preview to select all, select only the visible (filtered) files, or uncheck items.
+- Preview README files from the model index or open the native folder picker when selecting a target directory.
 
 ## Download any file by URL
 
@@ -19,16 +20,26 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 ## Download control
 
 - Configure and test remote SSH hosts for Hugging Face and URL downloads.
-- Run downloads in parallel across hosts, with one active download per host.
+- Run downloads in parallel across hosts, with 1–3 configurable concurrent files per host.
+- Set a maximum download speed, connections per file, and the number of concurrent files per host.
 - Start, pause, resume, cancel, and delete jobs.
 - Resume continues from partial files — no re-downloading what you already have.
 - If the app closes mid-download, your job stays paused and ready to resume.
+- Before starting a local job, get a warning when known remaining bytes exceed free disk space.
 
 ## Live progress
 
-- See downloaded bytes, total size, percentage, and current speed for the active file.
+- See downloaded bytes, total size, percentage, and current speed for active files.
 - The jobs table shows each active download’s speed and remote host.
-- A job detail view lists every file with its status, size, and downloaded amount.
+- A job detail view lists every file with its status, size, downloaded amount, transfer phase, and full error details.
+
+## Model Indexer
+
+- Configure one or more local model roots in Settings and scan them recursively.
+- Index GGUF files, SafeTensors files, and Diffusers folders containing `model_index.json`.
+- Group multi-part GGUF and SafeTensors shards into one model row with a combined size.
+- View domain, format, architecture, creator, base/fine-tune hints, quantization, precision, and size, with sortable columns.
+- Open a model README, ignore or restore individual models, open the native model folder, and export the model list to a text file.
 
 ## Smart auto-restart
 
@@ -47,6 +58,7 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 
 - The app saves what you typed in the forms, so a refresh keeps your repo, folder, and filters.
 - A `Reset defaults` button restores the auto-restart settings.
+- Settings persist the download policy, model roots, and Hugging Face token.
 
 ## Desktop app
 
@@ -55,6 +67,7 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 - Windows builds come as an installer or a portable executable.
 - macOS builds come as a `.dmg`.
 - If `aria2c` (the download engine) is missing, the app shows a one-click installer button when supported on your platform, or shows the command to run manually.
+- Use the native folder picker for local targets and open job/model folders from the app.
 
 ## Easy to run
 
