@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.7 - 2026-12-30
+
+### Removed
+
+- Removed the obsolete root `main.js` duplicate and the unused `DOWNLOAD_ROOT` setting from the example environment file and documentation.
+
 ## 1.8.6 - 2026-12-30
 
 ### Fixed

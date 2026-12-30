@@ -59,4 +59,4 @@ HF Downloader is a local download manager for Hugging Face repositories and any 
 ## Easy to run
 
 - Just install and open — no configuration required for normal use.
-- Advanced options (port, download root, aria2 timeouts) are available for those who want them.
+- Advanced options (port, download speed, connections, aria2 timeouts) are available for those who want them.

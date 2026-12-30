@@ -22,7 +22,7 @@
     - Keep missing values at the bottom for both ascending and descending sorts.
     - Add coverage for numeric and textual model-table columns containing mixed empty values.
 
-- [ ] **[Low] Remove the dead root `main.js` and unused `DOWNLOAD_ROOT` setting** *(Review 2.14)*
+- [x] **[Low] Remove the dead root `main.js` and unused `DOWNLOAD_ROOT` setting** *(Review 2.14)*
   - **Files:** `main.js`, `.env.example`, `README.md`, `features.md`
   - **Tasks:**
     - Delete the obsolete root `main.js` duplicate; the packaged Electron entry is `electron/main.js`.

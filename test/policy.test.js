@@ -29,7 +29,7 @@ test('evaluates the low-speed rule after enough samples', () => {
   monitor.start(1, 10);
   const now = Date.now();
   monitor.state.samples = [
-    { at: now - 5000, speedBps: 1024 },
+    { at: now - 4500, speedBps: 1024 },
     { at: now - 1000, speedBps: 1024 }
   ];
   const policy = makePolicy((p) => {
@@ -72,7 +72,7 @@ test('applyRules any and all combine enabled rules', () => {
   monitor.start(1, 10);
   const now = Date.now();
   monitor.state.samples = [
-    { at: now - 5000, speedBps: 1024 },
+    { at: now - 4500, speedBps: 1024 },
     { at: now - 1000, speedBps: 1024 }
   ];
   const policy = makePolicy((p) => {
@@ -97,7 +97,7 @@ test('restart limits and cooldown suppress repeated auto restarts', () => {
   monitor.start(1, 10);
   const now = Date.now();
   monitor.state.samples = [
-    { at: now - 5000, speedBps: 1024 },
+    { at: now - 4500, speedBps: 1024 },
     { at: now - 1000, speedBps: 1024 }
   ];
   const policy = makePolicy((p) => {
@@ -111,7 +111,7 @@ test('restart limits and cooldown suppress repeated auto restarts', () => {
   monitor.markRestart();
   assert.equal(monitor.state.samples.length, 0);
   monitor.state.samples = [
-    { at: now - 5000, speedBps: 1024 },
+    { at: now - 4500, speedBps: 1024 },
     { at: now - 1000, speedBps: 1024 }
   ];
   assert.equal(monitor.evaluate(policy), null);
@@ -131,7 +131,7 @@ test('disabled auto restart and stopped monitors do not evaluate', () => {
   monitor.start(1, 10);
   const now = Date.now();
   monitor.state.samples = [
-    { at: now - 5000, speedBps: 0 },
+    { at: now - 4500, speedBps: 0 },
     { at: now - 1000, speedBps: 0 }
   ];
   assert.equal(monitor.evaluate(disabled), null);

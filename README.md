@@ -115,7 +115,6 @@ Edit `.env`:
 
 ```env
 PORT=3021
-DOWNLOAD_ROOT=/home/YOUR_USER/Downloads/hf-downloader
 LOWEST_SPEED_LIMIT=50K
 ARIA2_TIMEOUT=60
 ARIA2_RETRY_WAIT=10
@@ -124,18 +123,6 @@ ARIA2_RETRY_MAX_BACKOFF_MS=60000
 ```
 
 Failed downloads keep retrying indefinitely. Retry delays start at `ARIA2_RETRY_BACKOFF_MS` and double up to `ARIA2_RETRY_MAX_BACKOFF_MS`.
-
-On macOS or Windows, set `DOWNLOAD_ROOT` to a valid local path for your machine.
-
-Examples:
-
-```env
-DOWNLOAD_ROOT=/Users/you/Downloads/hf-downloader
-```
-
-```env
-DOWNLOAD_ROOT=C:\Users\you\Downloads\hf-downloader
-```
 
 `HF_DOWNLOADER_DATA_DIR` sets the directory used for the SQLite database (`app.db`). It defaults to a `data` folder next to the server. The Electron desktop app stores it under `userData/data` automatically, so release users do not need to set it.
 
