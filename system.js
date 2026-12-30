@@ -45,7 +45,10 @@ function clearAria2Caches() {
 }
 
 function getAria2Binary() {
-  if (aria2BinaryCache) return aria2BinaryCache;
+  if (aria2BinaryCache) {
+    if (fs.existsSync(aria2BinaryCache)) return aria2BinaryCache;
+    clearAria2Caches();
+  }
   const command = process.platform === 'win32' ? 'aria2c.exe' : 'aria2c';
   const found = resolveCommand(command) || resolveCommand('aria2c');
   if (found) aria2BinaryCache = found;

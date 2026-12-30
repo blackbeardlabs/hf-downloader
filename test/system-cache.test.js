@@ -10,7 +10,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-system-cach
 process.env.HF_DOWNLOADER_DATA_DIR = dataDir;
 
 const { db } = require('../db');
-const { checkAria2 } = require('../system');
+const { checkAria2, getAria2Binary } = require('../system');
 const { startServer } = require('../server');
 
 after(() => {
@@ -71,6 +71,32 @@ test('checkAria2 caches detection until explicitly refreshed', { skip: process.p
     process.env.PATH = originalPath;
     checkAria2({ refresh: true });
     fs.rmSync(binDir, { recursive: true, force: true });
+  }
+});
+
+test('getAria2Binary clears a stale cached path when the binary disappears', { skip: process.platform === 'win32' }, () => {
+  const oldDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-aria2-old-'));
+  const newDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-downloader-aria2-new-'));
+  const originalPath = process.env.PATH;
+  try {
+    const firstPath = writeFakeAria2(oldDir, '1.0.0');
+    process.env.PATH = `${oldDir}${path.delimiter}${originalPath}`;
+    assert.equal(checkAria2({ refresh: true }).path, firstPath);
+    assert.equal(getAria2Binary(), firstPath);
+
+    fs.rmSync(firstPath);
+    const secondPath = writeFakeAria2(newDir, '2.0.0');
+    process.env.PATH = `${newDir}${path.delimiter}${originalPath}`;
+
+    assert.equal(getAria2Binary(), secondPath);
+    const refreshed = checkAria2();
+    assert.equal(refreshed.path, secondPath);
+    assert.match(refreshed.version, /2\.0\.0/);
+  } finally {
+    process.env.PATH = originalPath;
+    checkAria2({ refresh: true });
+    fs.rmSync(oldDir, { recursive: true, force: true });
+    fs.rmSync(newDir, { recursive: true, force: true });
   }
 });
 

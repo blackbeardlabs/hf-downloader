@@ -8,7 +8,7 @@
 
 ## Bugs & Reliability Issues
 
-- [ ] **[Low] Handle stale `aria2c` binary cache entries** *(Review 2.12)*
+- [x] **[Low] Handle stale `aria2c` binary cache entries** *(Review 2.12)*
   - **Files:** `system.js`
   - **Tasks:**
     - Verify the cached binary path still exists before returning it from `getAria2Binary()`; clear and re-resolve the cache when the binary was moved or removed.

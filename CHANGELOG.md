@@ -2,6 +2,12 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.8.5 - 2026-12-30
+
+### Fixed
+
+- Cleared cached `aria2c` binary and detection status when the cached executable no longer exists, so moving or uninstalling `aria2c` while the app is running no longer leaves a stale path.
+
 ## 1.8.4 - 2026-12-30
 
 ### Changed
