@@ -106,6 +106,12 @@ CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
       db.exec('ALTER TABLE model_index ADD COLUMN ignored INTEGER DEFAULT 0');
     }
     db.exec('CREATE INDEX IF NOT EXISTS idx_model_index_ignored_domain_format ON model_index(ignored, domain, format)');
+  },
+  (db) => {
+    const fileColumns = db.pragma('table_info(files)');
+    if (!fileColumns.some((column) => column.name === 'sha256')) {
+      db.exec('ALTER TABLE files ADD COLUMN sha256 TEXT');
+    }
   }
 ];
 
@@ -247,10 +253,10 @@ function addFile(file) {
   const stamp = now();
   const info = db.prepare(`
     INSERT INTO files (
-      job_id, url, relative_path, output_dir, output_name, size, downloaded,
+      job_id, url, relative_path, output_dir, output_name, size, sha256, downloaded,
       status, attempts, last_error, created_at, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, 0, 'queued', 0, NULL, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'queued', 0, NULL, ?, ?)
   `).run(
     file.jobId,
     file.url,
@@ -258,6 +264,7 @@ function addFile(file) {
     file.outputDir,
     file.outputName,
     file.size || null,
+    file.sha256 || null,
     stamp,
     stamp
   );

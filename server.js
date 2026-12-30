@@ -213,6 +213,15 @@ function publicFile(file, queue) {
   };
 }
 
+function remainingJobBytes(jobId) {
+  return listFiles(jobId).reduce((total, file) => {
+    if (['completed', 'skipped'].includes(file.status)) return total;
+    const size = Number(file.size || 0);
+    const downloaded = Number(file.downloaded || 0);
+    return total + (size > 0 ? Math.max(size - downloaded, 0) : 0);
+  }, 0);
+}
+
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
 
 function parseHostHeader(value) {
@@ -262,6 +271,9 @@ function saveDownloadPolicyForQueue(queue, input) {
   const restartedActiveDownload = previousPolicy.maxDownloadSpeed !== policy.maxDownloadSpeed
     ? queue.restartActiveForSpeedLimit()
     : false;
+  if (previousPolicy.filesPerHost !== policy.filesPerHost && typeof queue.pump === 'function') {
+    queue.pump();
+  }
   return { policy, restartedActiveDownload };
 }
 
@@ -490,6 +502,33 @@ function createApp(queue, options = {}) {
     res.json({ files: listFiles(req.params.id).map((file) => publicFile(file, queue)) });
   });
 
+  app.get('/api/jobs/:id/disk-space', asyncHandler(async (req, res) => {
+    const job = getJob(req.params.id);
+    if (!job) return res.status(404).json({ error: 'job not found' });
+    const requiredBytes = remainingJobBytes(job.id);
+    if (job.host_kind === 'ssh') {
+      return res.json({
+        supported: false,
+        sufficient: true,
+        required_bytes: requiredBytes,
+        available_bytes: null
+      });
+    }
+    let availableBytes = null;
+    if (typeof fs.promises.statfs === 'function') {
+      try {
+        const stats = await fs.promises.statfs(job.target_dir);
+        availableBytes = Number(stats.bavail) * Number(stats.bsize);
+      } catch {}
+    }
+    res.json({
+      supported: availableBytes !== null,
+      sufficient: availableBytes === null || requiredBytes <= availableBytes,
+      required_bytes: requiredBytes,
+      available_bytes: availableBytes
+    });
+  }));
+
   app.post('/api/jobs/:id/open-folder', asyncHandler(async (req, res) => {
     const job = getJob(req.params.id);
     if (!job) return res.status(404).json({ error: 'job not found' });
@@ -608,7 +647,8 @@ function createApp(queue, options = {}) {
       relativePath: output.relativePath,
       outputDir: output.outputDir,
       outputName: output.outputName,
-      size: file.size
+      size: file.size,
+      sha256: file.oid || null
     });
   });
 

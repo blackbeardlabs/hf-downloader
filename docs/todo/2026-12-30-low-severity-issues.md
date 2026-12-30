@@ -33,7 +33,7 @@
 
 ## UX & Frontend Improvements
 
-- [ ] **[Low] Add optional quality-of-life download improvements** *(Review 4.6)*
+- [x] **[Low] Add optional quality-of-life download improvements** *(Review 4.6)*
   - **Files:** `hf.js`, `queue.js`, `server.js`, `settings.js`, `public/app.js`
   - **Tasks:**
     - Add optional per-host file concurrency (beyond the existing one-active-file-per-host behavior), with a safe default and documented range.

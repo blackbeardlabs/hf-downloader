@@ -217,6 +217,8 @@ Set `Maximum download speed` in the dashboard `Settings` modal to cap the active
 
 Set `Connections per file` in the same modal to split each file across 1–16 connections per host. The default is 4, mapped to `aria2c -x N -s N --min-split-size=4M`. The value is read when a file starts or restarts.
 
+Set `Concurrent files per host` to download 1–3 files at once on each host (default 1). Before starting a local job, the app checks free space in the target folder and asks for confirmation if the known remaining bytes exceed available space.
+
 Auto restart can be configured from the dashboard `Settings` modal. It supports:
 
 - low-speed rule
@@ -283,6 +285,7 @@ PUT    /api/jobs/:id/resume
 PUT    /api/jobs/:id/cancel
 DELETE /api/jobs/:id
 GET    /api/jobs/:id/files
+GET    /api/jobs/:id/disk-space
 ```
 
 `GET /api/system/aria2` returns the cached detection result; add `?refresh=1` to re-run `aria2c` detection after installing it manually.

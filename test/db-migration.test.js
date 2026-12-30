@@ -24,13 +24,25 @@ test('initDb creates isolated databases at the current schema version', () => {
   const storeB = initDb(tempDir('hf-downloader-db-b-'));
   try {
     assert.notEqual(storeA.db, storeB.db);
-    assert.equal(storeA.db.pragma('user_version', { simple: true }), 1);
-    assert.equal(storeB.db.pragma('user_version', { simple: true }), 1);
+    assert.equal(storeA.db.pragma('user_version', { simple: true }), 2);
+    assert.equal(storeB.db.pragma('user_version', { simple: true }), 2);
 
     storeA.setSetting('sample', { value: 1 });
     assert.deepEqual(storeA.getSetting('sample'), { value: 1 });
     assert.equal(storeB.getSetting('sample'), null);
     assert.equal(storeA.db.pragma('busy_timeout', { simple: true }), 5000);
+
+    const job = storeA.createJob({ type: 'url_list', name: 'schema', targetDir: '/tmp' });
+    storeA.addFile({
+      jobId: job.id,
+      url: 'https://example.com/a',
+      relativePath: 'a',
+      outputDir: '/tmp',
+      outputName: 'a',
+      size: 10,
+      sha256: 'abc123'
+    });
+    assert.equal(storeA.listFiles(job.id)[0].sha256, 'abc123');
   } finally {
     storeA.db.close();
     storeB.db.close();
@@ -71,7 +83,7 @@ test('initDb migrates legacy databases and records the schema version', () => {
 
   const store = initDb(dir);
   try {
-    assert.equal(store.db.pragma('user_version', { simple: true }), 1);
+    assert.equal(store.db.pragma('user_version', { simple: true }), 2);
     assert.equal(store.getJob(1).name, 'legacy');
     assert.equal(store.getJob(1).host_id, null);
     assert.ok(store.getLocalHost());
@@ -79,6 +91,8 @@ test('initDb migrates legacy databases and records the schema version', () => {
     assert.equal(jobColumns.includes('host_id'), true);
     const modelColumns = store.db.pragma('table_info(model_index)').map((column) => column.name);
     assert.equal(modelColumns.includes('ignored'), true);
+    const fileColumns = store.db.pragma('table_info(files)').map((column) => column.name);
+    assert.equal(fileColumns.includes('sha256'), true);
   } finally {
     store.db.close();
   }

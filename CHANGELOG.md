@@ -2,6 +2,18 @@
 
 All notable changes to HF Downloader will be tracked here.
 
+## 1.9.0 - 2026-12-30
+
+### Added
+
+- Added a `Concurrent files per host` setting (default 1, range 1–3) to run multiple files at once per host.
+- Added a local disk-space pre-check that warns before starting jobs when known remaining bytes exceed available space.
+- Added a 30-second timeout to Hugging Face API requests, LFS size fallback when the tree entry size is missing, and storage of LFS SHA-256 OIDs on downloaded files.
+
+### Changed
+
+- Standardized displayed download sizes to `KiB`/`MiB`/`GiB` to match the 1024-based calculations.
+
 ## 1.8.7 - 2026-12-30
 
 ### Removed

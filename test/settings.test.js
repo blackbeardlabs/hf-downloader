@@ -47,6 +47,26 @@ test('connections per file persists in the download policy', () => {
   assert.equal(getDownloadPolicy().connectionsPerFile, 8);
 });
 
+test('files per host defaults to 1 and accepts 1 through 3', () => {
+  assert.equal(validateDownloadPolicy(defaultDownloadPolicy).filesPerHost, 1);
+  for (const value of [1, 2, 3]) {
+    assert.equal(
+      validateDownloadPolicy({ ...defaultDownloadPolicy, filesPerHost: value }).filesPerHost,
+      value
+    );
+  }
+});
+
+test('files per host rejects out-of-range and non-integer values', () => {
+  for (const value of [0, 4, 1.5, 'fast']) {
+    assert.throws(
+      () => validateDownloadPolicy({ ...defaultDownloadPolicy, filesPerHost: value }),
+      /filesPerHost/,
+      String(value)
+    );
+  }
+});
+
 test('download speed is unlimited by default', () => {
   const policy = validateDownloadPolicy(defaultDownloadPolicy);
   assert.equal(policy.maxDownloadSpeed, '0');

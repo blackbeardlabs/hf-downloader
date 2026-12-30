@@ -2,6 +2,7 @@ const { safeRelativePath } = require('./paths');
 const { badRequest, upstreamFailure } = require('./errors');
 
 const API_BASE = 'https://huggingface.co/api';
+const HF_REQUEST_TIMEOUT_MS = 30000;
 const HF_BASE = 'https://huggingface.co';
 
 const repoPrefixes = {
@@ -115,7 +116,7 @@ async function fetchRepoFiles({ repoId, repoType = 'model', revision = 'main', i
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   let response;
   try {
-    response = await fetch(url, { headers });
+    response = await fetch(url, { headers, signal: AbortSignal.timeout(HF_REQUEST_TIMEOUT_MS) });
   } catch (error) {
     throw upstreamFailure(`Hugging Face request failed: ${error.message}`);
   }
@@ -137,10 +138,18 @@ async function fetchRepoFiles({ repoId, repoType = 'model', revision = 'main', i
 
   return entries
     .filter((entry) => entry && entry.type === 'file' && entry.path)
-    .map((entry) => ({
-      relativePath: safeRelativePath(entry.path),
-      size: Number.isFinite(entry.size) ? entry.size : null
-    }))
+    .map((entry) => {
+      const lfs = entry.lfs && typeof entry.lfs === 'object' ? entry.lfs : null;
+      const size = Number.isFinite(entry.size)
+        ? entry.size
+        : (Number.isFinite(lfs?.size) ? lfs.size : null);
+      const mapped = {
+        relativePath: safeRelativePath(entry.path),
+        size
+      };
+      if (typeof lfs?.oid === 'string' && lfs.oid) mapped.oid = lfs.oid;
+      return mapped;
+    })
     .filter((entry) => shouldInclude(entry.relativePath, include, exclude))
     .map((entry) => ({
       ...entry,

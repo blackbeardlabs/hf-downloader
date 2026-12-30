@@ -191,9 +191,9 @@ async function api(path, options = {}) {
 function bytes(value) {
   const n = Number(value || 0);
   if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MiB`;
+  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GiB`;
 }
 
 function speed(value) {
@@ -911,6 +911,7 @@ function filterHfPreview() {
 function fillSettingsForm(policy) {
   settingsForm.maxDownloadSpeed.value = policy.maxDownloadSpeed;
   settingsForm.connectionsPerFile.value = policy.connectionsPerFile ?? 4;
+  settingsForm.filesPerHost.value = policy.filesPerHost ?? 1;
   settingsForm.autoRestartEnabled.checked = policy.autoRestartEnabled;
   settingsForm.applyRules.value = policy.behavior.applyRules;
   settingsForm.lowSpeedEnabled.checked = policy.rules.lowSpeed.enabled;
@@ -945,6 +946,7 @@ function policyFromSettingsForm() {
   return {
     maxDownloadSpeed: settingsForm.maxDownloadSpeed.value,
     connectionsPerFile: Number(settingsForm.connectionsPerFile.value),
+    filesPerHost: Number(settingsForm.filesPerHost.value),
     autoRestartEnabled: settingsForm.autoRestartEnabled.checked,
     behavior: {
       applyRules: settingsForm.applyRules.value
@@ -1824,6 +1826,20 @@ document.addEventListener('click', async (event) => {
     localStorage.setItem('selectedJobId', String(selectedJobId));
     await refresh();
     return;
+  }
+
+  if (action === 'start' || action === 'resume') {
+    try {
+      const space = await api(`/api/jobs/${id}/disk-space`);
+      if (space.supported && !space.sufficient) {
+        const proceed = await askConfirmation({
+          title: 'Low disk space',
+          message: `This job needs about ${bytes(space.required_bytes)} but only ${bytes(space.available_bytes)} is available in the target folder. Start anyway?`,
+          confirmLabel: 'Start anyway'
+        });
+        if (!proceed) return;
+      }
+    } catch {}
   }
 
   if (action === 'delete' || action === 'cancel') {

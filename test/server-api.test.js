@@ -221,6 +221,16 @@ test('job endpoints create, pause, cancel, delete, and report missing jobs', asy
   assert.equal(files.status, 200);
   assert.equal(files.json.files.length, 1);
 
+  const diskSpace = await requestJson({ requestPath: `/api/jobs/${jobId}/disk-space` });
+  assert.equal(diskSpace.status, 200);
+  assert.equal(typeof diskSpace.json.supported, 'boolean');
+  assert.equal(typeof diskSpace.json.sufficient, 'boolean');
+  assert.equal(diskSpace.json.required_bytes, 0);
+  assert.equal(
+    diskSpace.json.supported,
+    diskSpace.json.available_bytes !== null
+  );
+
   const paused = await requestJson({
     method: 'PUT',
     requestPath: `/api/jobs/${jobId}/pause`
